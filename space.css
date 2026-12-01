@@ -67,7 +67,7 @@ body {
 .choices button { font-weight: 500; }
 .step h2 { font-family: 'Michroma', sans-serif; font-size: 17px; text-transform: uppercase; letter-spacing: .14em; line-height: 1.5; font-weight: 400; }
 .choices button.on::before { content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #ff4b2b; margin-right: 10px; vertical-align: middle; }
-body { --medal-radius: 8px; --medal-line: #e9e5dc; --medal-ink: #e9e5dc; --medal-shadow: 0 6px 16px rgba(0,0,0,.5); }
+body { --medal-line: #e9e5dc; --medal-ink: #e9e5dc; --medal-shadow: 0 6px 16px rgba(0,0,0,.5); }
 body { --card-solid: #0c0d0f; }
 .feelChoices b { font-family: 'Inter', sans-serif; font-weight: 600; font-size: 16px; }
 .stateBig.word { white-space: normal; line-height: 1.25; }

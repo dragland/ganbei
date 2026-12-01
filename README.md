@@ -1,26 +1,26 @@
-# 干杯
+# 🥂 干杯 Ganbei
 
-Paces a night out. You log drinks, and it shows where you are against your zone and when the next round lands. It is an estimate, never a guide to driving. Everything stays on the phone (IndexedDB); there is no backend.
+Paces a night out: log your drinks, watch the curve, know when the next round lands.
 
-## Run it
+<div align="center">
+  <img src="docs/backfill.gif" width="45%" />
+  <img src="docs/ahead.gif" width="45%" />
+</div>
+
+## How It Works
+
+- Your zone is what you call buzzed to what you call too far, in drinks, turned into a blood alcohol band for your build
+- Tap a glass when you pour; the curve is your estimated BAC, the haze its uncertainty
+- It counts down to the next round, timed to keep you in the zone without tipping over
+- Drag a glass into the past for the round you forgot, or into the future to see where it would land
+- Tell it how you feel and the zone moves to match
+- Two bars to drink in: Night Orchid and Saturn Club
+
+An estimate, never a guide to driving.
+
+## Run It
 
 Any static HTTPS host works; a service worker needs a secure origin, and `localhost` counts as one. For a phone on your LAN, `./serve.py <lan-ip> <cert-dir>` serves HTTPS on port 53317 with `cert.pem` and `key.pem` from `<cert-dir>`, signed by a CA the phone trusts (mkcert's root, for example). On the phone, open the URL and add it to the home screen. The lock-screen notification and its buttons need Android Chrome.
-
-## Layout
-
-- `core.js`: the model, storage, cross-tab sync and notification text. Loaded by both the page and the service worker (`importScripts`), so no DOM and no modules.
-- `app.js`: the screen, the chart and every drag. Each bar's words are in `BARS`.
-- `sw.js`: offline cache and the notification's buttons.
-- `base.css` is layout; `tiki.css` and `space.css` are the two bars.
-- `tests/`: model tests.
-
-## Rules
-
-- A new file the app loads goes into `ASSETS` in `sw.js`, and `CACHE` gets bumped; one missing asset fails the whole install.
-- A new state needs words in `hero()` and `notifText()`, and in both `BARS` if it is bar-specific.
-- Drinks change only through `core.js` (`addDrink`, `insertDrink`, `moveDrink`, `removeDrink`), which keeps at most one glass open.
-- Keys and certificates never go in the repo; `.gitignore` blocks them.
-- `node --test tests/` passes before a change to `core.js` lands.
 
 ## License
 

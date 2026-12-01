@@ -97,7 +97,7 @@ function pushNotif(now) {
 }
 
 function render() {
-  const se = st.session, bar = BAR(), t = G.tonight(st), now = Date.now();
+  const se = st.session, bar = BAR(), t = G.tonight(st);
   const live = !!(se && se.drinks.length);
   document.body.classList.toggle('live', live);
 
@@ -116,13 +116,6 @@ function render() {
   $('tonightChip').textContent = `${t.meal ? 'Ate' : 'No food'} · ${t.zone ? 'My zone' : bar.vibes[t.vibe]}`;
   $('glassBtn').hidden = !an.active;
 
-  const lastPour = live ? se.drinks[se.drinks.length - 1].start : 0;
-  const hint = !live ? (st.prefs.poured ? '' : 'tap a glass to pour')
-    : !st.prefs.backfilled && an.state === 'go' && now - lastPour > 60 * MIN ? 'missed one? drag a glass back in time'
-    : !st.prefs.explored && an.tNext && an.tNext > now + G.SOON && an.state !== 'ease' ? 'drag to move your next round'
-    : '';
-  $('dragHint').textContent = hint;
-  $('dragHint').hidden = !hint || !!place;
   $$('.drinkStrip button').forEach(b => b.classList.toggle('on', b.dataset.type === st.prefs.lastType));
   if (!$('drawer').hidden) fillDrawer();
   hero();
@@ -201,28 +194,21 @@ function hero() {
 }
 function tick() { if (an && !zoneDrag && !dragging && !place) { hero(); if (!cap && feelDue()) { if (Date.now() - capLast > CAP.every) ask(); else draw(); } } }
 
-function bubble(c, xr, yr, W, plotT, col, tiki) {
+function speak(c, xr, yr, W, plotT, col, tiki) {
   const text = cap.text, el = Date.now() - cap.t, n = Math.min(text.length, Math.floor(el / CAP.type)), typing = n < text.length;
   const out = text.length * CAP.type + CAP.hold, a = el > out ? Math.max(0, 1 - (el - out) / CAP.fade) : 1;
   c.font = col.voice('600 15px', '500 12px');
   const full = c.measureText(text).width, tw = c.measureText(text.slice(0, n)).width;
-  const bw = full + 22, bh = 26;
-  let bx = Math.max(6, Math.min(xr - 4, W - 6 - bw)), by = yr - 32 - bh, tailUp = false;
-  if (by < plotT) { by = yr + 16; tailUp = true; }
-  const tx = Math.max(bx + 16, Math.min(xr + 12, bx + bw - 16));
-  c.globalAlpha = a;
-  c.beginPath();
-  c.roundRect(bx, by, bw, bh, 9);
-  if (tailUp) { c.moveTo(tx - 7, by + .5); c.lineTo(xr + 3, yr + 6); c.lineTo(tx + 3, by + .5); }
-  else { c.moveTo(tx + 3, by + bh - .5); c.lineTo(xr + 3, yr - 24); c.lineTo(tx - 7, by + bh - .5); }
-  c.fillStyle = alpha(col.bg, 0.92); c.fill();
-  c.strokeStyle = alpha(col.ink, 0.55); c.lineWidth = 1; c.stroke();
-  c.fillStyle = alpha(col.bg, 0.92); c.fillRect(tx - 6, tailUp ? by - 0.5 : by + bh - 1.5, 8, 2);
-  c.fillStyle = col.ink; c.textAlign = 'left'; c.textBaseline = 'middle';
-  c.fillText(text.slice(0, n), bx + 11, by + bh / 2 + (tiki ? 1 : 0));
-  if (typing || Math.floor(el / 500) % 2 === 0) c.fillRect(bx + 11 + tw + 2, by + bh / 2 - 6, 1.2, 12);
+  const x = Math.max(8, Math.min(xr - full / 2, W - 8 - full));
+  let y = yr - 40;
+  if (y < plotT + 10) y = yr + 30;
+  y += tiki ? 1 : 0;
+  c.globalAlpha = a; c.textAlign = 'left'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+  c.strokeStyle = alpha(col.bg, 0.85); c.lineWidth = 4; c.strokeText(text.slice(0, n), x, y);
+  c.fillStyle = col.ink; c.fillText(text.slice(0, n), x, y);
+  if (typing || Math.floor(el / 500) % 2 === 0) c.fillRect(x + tw + 2, y - 6, 1.2, 12);
   c.textBaseline = 'alphabetic'; c.globalAlpha = 1;
-  geo.caption = { x0: bx - 6, x1: bx + bw + 6, y0: by - 6, y1: by + bh + 6 };
+  geo.caption = { x0: x - 12, x1: x + full + 12, y0: y - 18, y1: y + 18 };
 }
 
 function ask(text = CAP.text, still = feelDue) {
@@ -494,7 +480,7 @@ function draw() {
     c.moveTo(ax + 3, ay + dir * 3); c.lineTo(ax + (dir ? 0 : 0.5), ay + dir * 3 + (dir ? 0 : 2.5));
     c.stroke(); c.lineCap = 'butt';
   }
-  if (cap && (!an.empty || !cap.feel) && riderOn) bubble(c, xr, yr, W, plotT, col, tiki);
+  if (cap && (!an.empty || !cap.feel) && riderOn) speak(c, xr, yr, W, plotT, col, tiki);
   if (explore && explore.past) {
     const i = Math.max(0, Math.min(an.p50.length - 1, idx(explore.t)));
     c.strokeStyle = alpha(col.ink, 0.45); c.lineWidth = 1;
@@ -620,7 +606,7 @@ async function placeEnd(cancel) {
   }
   if (p.mode === 'now') { await logDrink(p.type); return; }
   G.insertDrink(st, p.type, p.t, now);
-  st.prefs.backfilled = true; st.prefs.lastType = p.type;
+  st.prefs.lastType = p.type;
   await persist(); askNotif(); refresh(); buzz(30);
 }
 
@@ -661,7 +647,6 @@ function wireChart() {
       }
     }
     dragging = true; downX = x; movedFar = false;
-    if (!st.prefs.explored && an.tNext) { st.prefs.explored = true; persist(); $('dragHint').hidden = true; }
     buzz(6); px = x; requestAnimationFrame(frame);
   });
   cv.addEventListener('pointermove', e => {
@@ -705,7 +690,6 @@ function wireChart() {
 
 async function logDrink(type) {
   G.pour(st, type, Date.now()); view = 0;
-  st.prefs.poured = true;
   buzz(30);
   await persist();
   askNotif();

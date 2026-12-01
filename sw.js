@@ -1,6 +1,6 @@
 importScripts('core.js');
 const G = self.Ganbei;
-const CACHE = 'ganbei-v54';
+const CACHE = 'ganbei-v57';
 const ASSETS = ['./', 'index.html', 'theme.js', 'app.js', 'core.js', 'base.css', 'space.css', 'tiki.css', 'fonts.css',
   'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'badge-96.png',
   'fonts/Michroma.woff2', 'fonts/Inter.woff2', 'fonts/Cormorant.woff2', 'fonts/Cormorant-italic.woff2', 'fonts/Josefin.woff2', 'fonts/mark-serif.woff2', 'fonts/mark-sans.woff2'];
