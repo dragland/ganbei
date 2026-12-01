@@ -18,14 +18,15 @@ const svg = d => `<svg class="glyph" viewBox="0 0 24 24"><path d="${d}"/></svg>`
 const P2D = {}; for (const k in GLYPH) P2D[k] = new Path2D(GLYPH[k]);
 const ROCKET = new Path2D('M0 -17c4.5 3.6 6.4 9.6 5.4 16.5H-5.4C-6.4 -7.4 -4.5 -13.4 0 -17z M-5 -4l-4.5 6.5H-5 M5 -4l4.5 6.5H5 M0 -10.8a2.3 2.3 0 1 0 .01 0z M-2.6 2.5l2.6 4.5 2.6-4.5');
 const OUTRIGGER = new Path2D('M-15 5.5q15 5.5 30 0 M-1.5 4V-19 M-1.5 -19Q12 -8 11 2.5H-1.5z M-12 11.5h11 M-8 6.2v5.3');
+const FANPALM = new Path2D('M0 12L19.7 -3.4L13.9 -3.7L13 -9.4L7.5 -7.6L4.5 -12.6L0 -9L-4.5 -12.6L-7.5 -7.6L-13 -9.4L-13.9 -3.7L-19.7 -3.4zM2.5 5.5L7.5 -7.6M0 5L0 -9M-2.5 5.5L-7.5 -7.6M0 12v5');
 
 const BARS = {
   tiki: { name: 'Night Orchid', go: 'Ganbei!', done: 'Ashore', coast: 'Drift', zone: 'the zone',
     vibes: { chill: 'Calm seas', buzzed: 'Trade winds', send: 'Full sail' } },
   space: { name: 'Saturn Club', pre: 'T−', go: 'Go', done: 'Landed', coast: 'Coast', zone: 'ZONE',
     vibes: { chill: 'Low orbit', buzzed: 'Transit', send: 'Full burn' } },
-  deco: { name: 'Deco', go: 'Go', done: 'Done', coast: 'Coast', zone: 'the zone',
-    vibes: { chill: 'Chill', buzzed: 'Buzzed', send: 'Send' } },
+  deco: { name: 'Palm Court', go: 'Chin-chin', done: 'Goodnight', coast: 'Interlude', zone: 'the zone',
+    vibes: { chill: 'Waltz', buzzed: 'Foxtrot', send: 'Charleston' } },
   noir: { name: 'Noir', go: 'Go', done: 'Done', coast: 'Coast', zone: 'the zone',
     vibes: { chill: 'Chill', buzzed: 'Buzzed', send: 'Send' } },
 };
@@ -289,7 +290,37 @@ const LOOKS = {
     },
   },
 };
-LOOKS.deco = { ...LOOKS.space };
+LOOKS.deco = {
+  voice: (t, s, col) => `${t.replace(/^\d+/, '400')} ${col.font}`,
+  scenery(c, W, plotT, plotB, Y, b, col) {
+    // One palm frond leans in from the top right corner.
+    const x0 = W + 8, y0 = plotT + 30, x1 = W - 122, y1 = plotT + 132, qx = W - 96, qy = plotT + 16;
+    c.save(); c.beginPath(); c.rect(0, 0, W, plotB); c.clip();
+    c.strokeStyle = alpha(col.accent, 0.15); c.lineWidth = 1; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(qx, qy, x1, y1); c.stroke();
+    for (let k = 1; k <= 13; k++) {
+      const u = k / 14, v = 1 - u;
+      const x = v * v * x0 + 2 * v * u * qx + u * u * x1, y = v * v * y0 + 2 * v * u * qy + u * u * y1;
+      const tx = 2 * v * (qx - x0) + 2 * u * (x1 - qx), ty = 2 * v * (qy - y0) + 2 * u * (y1 - qy), n = Math.hypot(tx, ty);
+      const len = 46 * Math.sin(Math.PI * (0.12 + 0.82 * u)) + 8;
+      [1, -1].forEach(side => {
+        const a = Math.atan2(ty, tx) + side * 0.62, ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len + len * 0.22;
+        c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(a) * len * 0.55, y + Math.sin(a) * len * 0.55, ex, ey); c.stroke();
+      });
+    }
+    c.restore();
+  },
+  past(c, xn, plotT, plotB, fadeX, col) {
+    fadeX.addColorStop(0, alpha(col.zone, 0.34)); fadeX.addColorStop(1, alpha(col.zone, 0));
+    c.strokeStyle = fadeX; c.lineWidth = 1;
+    for (let x = 3.5; x < xn; x += 7) { c.beginPath(); c.moveTo(x, plotT); c.lineTo(x, plotB); c.stroke(); }
+  },
+  rider(c, ghost, col) {
+    c.strokeStyle = alpha(col.accent, ghost ? 0.85 : 1); c.lineWidth = ghost ? 1.1 : 1.3; c.lineJoin = 'round'; c.lineCap = 'round';
+    if (ghost) c.setLineDash([2.5, 2]);
+    c.translate(0, -9); c.stroke(FANPALM); c.setLineDash([]);
+  },
+};
 LOOKS.noir = { ...LOOKS.space };
 
 function draw() {

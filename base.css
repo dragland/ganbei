@@ -121,8 +121,11 @@ footer { flex: none; padding: 10px 0 calc(12px + env(safe-area-inset-bottom)); d
 .barSpace .barArt .dot { fill: #ff4b2b; }
 .barSpace.on { border-color: #ff4b2b; }
 /* deco card */
-.barDeco { background: #0d1512; color: #e8e0cc; border: 1px solid #24352d; }
-.barDeco.on { border-color: #c9a85a; }
+.barDeco { background: #0a1712; color: #efe7d3; border: 1px solid #24382f; box-shadow: inset 0 0 0 4px #0a1712, inset 0 0 0 5px rgba(79,194,148,.2); }
+.barDeco b { font-family: 'Poiret One', sans-serif; font-weight: 400; font-size: 17px; letter-spacing: .2em; text-transform: uppercase; color: #e0c382; line-height: 1.5; margin-right: -.2em; }
+.barDeco .barArt .palm { stroke: #cfae68; stroke-width: .9; stroke-linejoin: round; }
+.barDeco .barArt .plinth { stroke: rgba(79,194,148,.75); stroke-width: 1; }
+.barDeco.on { border-color: #cfae68; }
 /* noir card */
 .barNoir { background: #0c0809; color: #e6d8d4; border: 1px solid #2c1a1c; }
 .barNoir.on { border-color: #a3242f; }
@@ -214,7 +217,7 @@ body[data-state=placing] .stateBig { color: var(--ink); text-shadow: none; }
 .stepRow button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); font-size: 18px; color: var(--muted); }
 .drawer > * { flex-shrink: 0; }
 .miniBar.barTiki b { font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 600; font-size: 19px; color: #e3a548; text-transform: none; letter-spacing: 0; }
-.miniBar.barDeco b { color: #c9a85a; }
+.miniBar.barDeco b { font-family: 'Poiret One', sans-serif; font-size: 15.5px; letter-spacing: .2em; text-transform: uppercase; color: #dcbd78; margin-right: -.2em; }
 .miniBar.barNoir b { color: #e6d8d4; }
 .miniBar.barSpace b { font-family: 'Michroma', sans-serif; font-size: 9.5px; letter-spacing: .2em; text-transform: uppercase; color: #e9e5dc; font-style: normal; line-height: 1.6; }
 .barSpace .barArt .planet { fill: #09090a; stroke: rgba(233,229,220,.85); stroke-width: 1.2; }
