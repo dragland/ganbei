@@ -1,0 +1,73 @@
+body {
+  --bg-solid: #09090a;
+  --bg: radial-gradient(120% 50% at 50% -10%, rgba(255,75,43,.05), transparent 60%);
+  --ink: #e9e5dc;
+  --muted: #7f8288;
+  --line: #222429;
+  --chip-line: #34373d;
+  --accent: #ff4b2b;
+  --zone: #4fb3a0;
+  --band: #cfd6dc;
+  --ceil: #ff4b2b;
+  --sheet-bg: #101114;
+  --sel-bg: #14181e;
+  --sel-ink: #e9e5dc;
+  --sel-shadow: inset 0 0 0 1px #2e333a;
+  --sel-line: #3a3f47;
+  --pour-bg: #d9d4c8;
+  --pour-ink: #09090a;
+  --pour-shadow: inset 0 -2px 0 rgba(0,0,0,.16);
+  --pour-radius: 14px;
+  --pour-font: 'Michroma', sans-serif;
+  --pour-size: 13px;
+  --pour-track: .22em;
+  --emboss-light: rgba(255,255,255,.05);
+  --emboss-dark: rgba(0,0,0,.85);
+  --grain: .05;
+  --radius: 12px;
+  --radius-lg: 12px;
+  --display-font: 'Michroma', 'Inter', sans-serif;
+  --num-font: 'Michroma', 'Inter', sans-serif;
+  --body-font: 'Inter', system-ui, sans-serif;
+  --caps-font: 'Inter', system-ui, sans-serif;
+  --chart-font: 'Inter', sans-serif;
+  --mark-font: 'Mark Sans', 'Noto Sans CJK SC', sans-serif;
+  --mark-weight: 500;
+  --mark-size: 17px;
+  --mark-track: .02em;
+  --mark-color: #e9e5dc;
+  --caps-size: 10px;
+  --caps-track: .24em;
+  --big-size: 46px;
+  --word-size: 30px;
+  --sub-size: 13px;
+  --control-size: 13.5px;
+  --strip-size: 9.5px;
+  --strip-track: .1em;
+  --h2-size: 26px;
+  --hero-size: 60px;
+  --zone-size: 19px;
+  --wheel-size: 17px;
+  --you-size: 14px;
+  --zone-label: 600 10.5px 'Inter', sans-serif;
+}
+.mark::before { content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #ff4b2b; margin-right: 10px; vertical-align: middle; box-shadow: 0 0 6px rgba(255,75,43,.6); }
+.eyebrow, .q { font-weight: 500; }
+.stateBig { letter-spacing: .02em; }
+.stateBig.word { text-transform: uppercase; letter-spacing: .14em; }
+.seg button.on { position: relative; }
+.seg button.on::before { content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #ff4b2b; margin-right: 7px; vertical-align: middle; }
+.sheet h3 { font-family: 'Inter', sans-serif; font-weight: 600; font-size: 15px; letter-spacing: .02em; }
+.primary { font-size: 12px; letter-spacing: .24em; text-transform: uppercase; }
+.step h2 { font-family: 'Inter', sans-serif; font-weight: 500; letter-spacing: -.01em; }
+.zoneSummary { text-transform: uppercase; letter-spacing: .1em; }
+.counter b { font-size: 32px; }
+.infoItem b { font-family: 'Inter', sans-serif; }
+.heroMark { font-weight: 300; position: relative; width: 132px; height: 132px; display: grid; place-items: center; border: 1.5px solid #ff4b2b; border-radius: 50%; font-size: 40px; letter-spacing: .02em; }
+.choices button { font-weight: 500; }
+.step h2 { font-family: 'Michroma', sans-serif; font-size: 17px; text-transform: uppercase; letter-spacing: .14em; line-height: 1.5; font-weight: 400; }
+.choices button.on::before { content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #ff4b2b; margin-right: 10px; vertical-align: middle; }
+body { --medal-radius: 8px; --medal-line: #e9e5dc; --medal-ink: #e9e5dc; --medal-shadow: 0 6px 16px rgba(0,0,0,.5); }
+body { --card-solid: #0c0d0f; }
+.feelChoices b { font-family: 'Inter', sans-serif; font-weight: 600; font-size: 16px; }
+.stateBig.word { white-space: normal; line-height: 1.25; }

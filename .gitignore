@@ -1,0 +1,12 @@
+# Keys and certificates never belong here.
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*.csr
+.env*
+__pycache__/
+*.pyc
+.DS_Store
+node_modules/

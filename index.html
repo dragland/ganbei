@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a110c">
+<title>干杯</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" id="themeCss" href="tiki.css">
+<script src="theme.js"></script>
+</head>
+<body>
+
+<div class="frame" id="app">
+  <header>
+    <button id="logoBtn" class="brandBtn" aria-label="Menu"><span class="mark" lang="zh-Hans">干杯</span><span id="barName" class="barName"></span></button>
+    <button id="tonightChip" class="tonightChip"></button>
+    <button id="infoBtn" class="ghostbtn info" aria-label="How it works">i</button>
+  </header>
+
+  <main>
+    <section class="status">
+      <div id="stateEyebrow" class="eyebrow"></div>
+      <div id="stateBig" class="stateBig"></div>
+      <div id="stateSub" class="stateSub"></div>
+      <button id="glassBtn" class="glassBtn" hidden>Finished</button>
+    </section>
+
+    <section id="tonightCard" class="tonightCard" hidden>
+      <div class="q">Eaten?</div>
+      <div class="seg" data-name="meal"><button data-v="1">Yes</button><button data-v="0">No</button></div>
+      <div class="q">Vibe</div>
+      <div class="seg" data-name="vibe"><button data-v="chill"></button><button data-v="buzzed"></button><button data-v="send"></button><button data-v="mine" class="mine">Mine</button></div>
+    </section>
+
+    <div id="chartWrap" class="chartWrap">
+      <canvas id="chart"></canvas>
+      <div id="dragHint" class="dragHint" hidden></div>
+    </div>
+  </main>
+
+  <footer>
+    <div id="drinkStrip" class="drinkStrip"></div>
+  </footer>
+</div>
+
+<div id="scrim" class="scrim" hidden></div>
+
+<div id="drinkSheet" class="sheet" hidden>
+  <h3 id="drinkSheetTitle"></h3>
+  <div class="row"><button data-act="remove" class="danger">Remove</button></div>
+</div>
+
+<div id="feelSheet" class="sheet" hidden>
+  <h3>How’s it feel?</h3>
+  <div class="feelChoices">
+    <button data-feel="meh"><b>Not yet</b><small>zone up · next round sooner</small></button>
+    <button data-feel="perfect"><b>Just right</b><small>zone centers here</small></button>
+    <button data-feel="too much"><b>Too much</b><small>zone down · next round later</small></button>
+  </div>
+</div>
+
+<aside id="drawer" class="drawer" hidden>
+  <div class="drawerHead"><span class="mark" lang="zh-Hans">干杯</span></div>
+
+  <div class="q">Bar</div>
+  <div class="miniBars">
+    <button class="miniBar barTiki" data-theme="tiki"><b></b></button>
+    <button class="miniBar barSpace" data-theme="space"><b></b></button>
+  </div>
+
+  <div class="q">Tonight</div>
+  <div class="seg" data-name="meal"><button data-v="1">Ate</button><button data-v="0">No food</button></div>
+  <div class="seg" data-name="vibe"><button data-v="chill"></button><button data-v="buzzed"></button><button data-v="send"></button><button data-v="mine" class="mine">Mine</button></div>
+  <button id="endNight" class="rowBtn danger"></button>
+
+  <div class="q">Tolerance</div>
+  <div class="stepRow" data-k="buzzN"><span>Buzzed at</span><button data-d="-1">−</button><b></b><button data-d="1">+</button></div>
+  <div class="stepRow" data-k="farN"><span>Too far at</span><button data-d="-1">−</button><b></b><button data-d="1">+</button></div>
+  <div class="seg" data-name="p-freq"><button data-v="rare">Rarely</button><button data-v="weekly">Weekly</button><button data-v="often">A lot</button></div>
+
+  <div class="q">Nights</div>
+  <div id="history" class="history"></div>
+
+  <div class="q">Lock screen</div>
+  <button id="notifBtn" class="rowBtn"></button>
+  <p id="notifNote" class="fine"></p>
+
+  <div class="q">You</div>
+  <div class="profileGrid">
+    <div class="seg" data-name="p-sex"><button data-v="m">Male</button><button data-v="f">Female</button><button data-v="x">Other</button></div>
+    <div class="stepRow" data-k="inches"><span>Height</span><button data-d="-1">−</button><b></b><button data-d="1">+</button></div>
+    <div class="stepRow" data-k="lb"><span>Weight</span><button data-d="-5">−</button><b></b><button data-d="5">+</button></div>
+    <div class="stepRow" data-k="age"><span>Age</span><button data-d="-1">−</button><b></b><button data-d="1">+</button></div>
+    <div class="seg" data-name="p-flush"><button data-v="no">No flush</button><button data-v="some">Some flush</button><button data-v="yes">Flush</button></div>
+  </div>
+</aside>
+
+<div id="info" class="sheet tall" hidden>
+  <h3>How it works</h3>
+  <div class="infoBody">
+    <div class="infoItem"><i class="sw curve"></i><div><b>Your curve</b><p>Drinks take 20–60 minutes to land and clear at a steady rate. The haze is the range for bodies like yours.</p></div></div>
+    <div class="infoItem"><i class="sw zone"></i><div><b>The zone</b><p>Where your nights go best. Drag its edges, or tap yourself to say how it feels.</p></div></div>
+    <div class="infoItem"><i class="sw next"></i><div><b>The plan</b><p>Rounds timed to land as the last one fades. Drag the next one anywhere; the rest follows.</p></div></div>
+    <div class="infoItem"><i class="sw record"></i><div><b>Glasses</b><p>Tap to pour. Drag one onto the graph to place it in time. Slide a logged one to move it; tap it to remove. Counted as standard drinks: a cocktail is a bit more than one, a bottle of soju 2½, sipped over an hour or until your next drink.</p></div></div>
+    <div class="infoItem"><i class="sw food"></i><div><b>Food</b><p>A meal before the night slows the first few hours of drinks and lowers their peaks by about a third. After that, they hit like an empty stomach.</p></div></div>
+    <div class="you">
+      <div class="q">Your numbers</div>
+      <div class="youGrid">
+        <div><b id="youDrink"></b><small>per drink</small></div>
+        <div><b id="youClear"></b><small>cleared / hr</small></div>
+        <div><b id="youZone"></b><small>drinks deep</small></div>
+      </div>
+    </div>
+    <p class="fine">.08 is the US driving limit. This is an estimate, never a guide to driving.</p>
+    <div class="center"><a class="gh" href="https://github.com/dragland" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg><span>@dragland</span></a></div>
+  </div>
+</div>
+
+<div id="onboard" class="onboard" hidden>
+  <div class="obTop">
+    <button id="obBack" class="ghostbtn" aria-label="Back">‹</button>
+    <div class="progress"><i id="obProgress"></i></div>
+    <span class="obSpacer"></span>
+  </div>
+
+  <section class="step" data-step="welcome">
+    <div class="stepBody center">
+      <div class="heroMark" lang="zh-Hans">干杯</div>
+      <div class="q">Pick your bar</div>
+      <div class="bars">
+        <button class="barCard barTiki" data-theme="tiki">
+          <svg class="barArt" viewBox="0 0 80 56"><circle cx="40" cy="40" r="20"/><path class="cut" d="M14 32h52M16 36h48"/><path class="sea" d="M4 40.5h72M26 45h28M31 49h18M35 53h10"/></svg>
+          <b>Night Orchid</b>
+        </button>
+        <button class="barCard barSpace" data-theme="space">
+          <svg class="barArt" viewBox="0 0 80 56"><g transform="rotate(-14 40 28)"><ellipse class="ring" cx="40" cy="28" rx="26" ry="7"/><circle class="planet" cx="40" cy="28" r="12"/><path class="ring" d="M14 28A26 7 0 0 0 66 28"/></g><circle class="dot" cx="64" cy="13" r="2.2"/></svg>
+          <b>Saturn Club</b>
+        </button>
+      </div>
+      <a class="gh" href="https://github.com/dragland" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg><span>@dragland</span></a>
+    </div>
+  </section>
+
+  <section class="step" data-step="sex">
+    <div class="stepBody">
+      <h2>You are</h2>
+      <div class="choices" data-name="sex">
+        <button data-v="m">Male</button><button data-v="f">Female</button><button data-v="x">Other</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="step" data-step="build">
+    <div class="stepBody">
+      <h2>Your build</h2>
+      <div class="wheels">
+        <div><div class="wheel" id="wHeight"></div><small>height</small></div>
+        <div><div class="wheel" id="wWeight"></div><small>lb</small></div>
+        <div><div class="wheel" id="wAge"></div><small>age</small></div>
+      </div>
+    </div>
+    <button class="primary next">Next</button>
+  </section>
+
+  <section class="step" data-step="quirks">
+    <div class="stepBody">
+      <h2>Your habits</h2>
+      <div class="q">How often</div>
+      <div class="seg" data-name="freq"><button data-v="rare">Rarely</button><button data-v="weekly">Weekly</button><button data-v="often">A lot</button></div>
+      <div class="q">Red face when drinking</div>
+      <div class="seg" data-name="flush"><button data-v="no">No</button><button data-v="some">A little</button><button data-v="yes">A lot</button></div>
+    </div>
+    <button class="primary next">Next</button>
+  </section>
+
+  <section class="step" data-step="tolerance">
+    <div class="stepBody">
+      <h2>Your tolerance</h2>
+      <p class="sub">Shots, beers or glasses of wine, over two hours.</p>
+      <div class="tol">
+        <div class="tolRow">
+          <div><b>Buzzed</b><div class="glasses" id="buzzGlasses"></div></div>
+          <div class="counter" data-name="buzzN"><button data-d="-1">−</button><b>3</b><button data-d="1">+</button></div>
+        </div>
+        <div class="tolRow">
+          <div><b>Too far</b><div class="glasses" id="farGlasses"></div></div>
+          <div class="counter" data-name="farN"><button data-d="-1">−</button><b>6</b><button data-d="1">+</button></div>
+        </div>
+      </div>
+    </div>
+    <button class="primary next">Next</button>
+  </section>
+
+  <section class="step" data-step="done">
+    <div class="stepBody center">
+      <div class="q">Your zone</div>
+      <div id="zoneSummary" class="zoneSummary"></div>
+      <p id="zoneText" class="sub"></p>
+      <p id="flushNote" class="fine" hidden>You flush, so rounds are spaced wider. Flushing also raises the esophageal cancer risk of regular drinking.</p>
+    </div>
+    <div>
+      <button class="primary finish">Start the night</button>
+      <p class="fine center">An estimate, never a guide to driving.</p>
+    </div>
+  </section>
+</div>
+
+<div id="checkin" class="onboard" hidden>
+  <section class="step on">
+    <div class="stepBody center">
+      <div class="q">Last night</div>
+      <p id="ciSummary" class="ciSummary"></p>
+      <h2>How was it?</h2>
+      <div class="seg wide" data-name="rating">
+        <button data-v="1">Meh</button><button data-v="3">Fine</button><button data-v="5">Great</button>
+      </div>
+      <h2>And this morning?</h2>
+      <div class="seg wide" data-name="hangover">
+        <button data-v="1">Fresh</button><button data-v="3">Foggy</button><button data-v="5">Rough</button>
+      </div>
+    </div>
+    <button id="ciSkip" class="link">Skip</button>
+  </section>
+</div>
+
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

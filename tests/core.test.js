@@ -1,0 +1,220 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+global.self = global;
+require('../core.js');
+const G = self.Ganbei;
+
+const M = 60000, H = 60 * M;
+const NOW = Date.UTC(2026, 11, 5, 4, 0);
+const profile = () => ({ sex: 'm', weightKg: 68, heightCm: 183, age: 30, freq: 'weekly', flush: 'no', buzzN: 3, farN: 6, ft: 6, inch: 0, lb: 150 });
+const fresh = () => ({ profile: profile(), session: null, history: [], prefs: { lastType: 'beer', theme: 'tiki', meal: true, vibe: 'buzzed', pendingCheck: null } });
+
+test('a zone set before the first drink is still the zone after it', () => {
+  const st = fresh();
+  st.prefs.zone = { floor: 0.02, ceil: 0.035 };
+  G.addDrink(st, 'beer', NOW);
+  const b = G.analyze(st, NOW + M).band;
+  assert.equal(b.floor, 0.02);
+  assert.equal(b.ceil, 0.035);
+});
+
+test('a forgotten round logged as the first drink keeps the hand-set zone too', () => {
+  const st = fresh();
+  st.prefs.zone = { floor: 0.02, ceil: 0.035 };
+  G.insertDrink(st, 'shot', NOW - 40 * M, NOW);
+  assert.equal(G.analyze(st, NOW).band.ceil, 0.035);
+});
+
+test('last night is filed, not extended, when tonight starts', () => {
+  const st = fresh();
+  G.addDrink(st, 'beer', NOW - 20 * H);
+  G.addDrink(st, 'beer', NOW - 19 * H);
+  assert.ok(G.rollover(st, NOW));
+  G.addDrink(st, 'beer', NOW);
+  assert.equal(st.history.length, 1);
+  assert.equal(st.history[0].drinks.length, 2);
+  assert.equal(st.session.drinks.length, 1);
+  assert.equal(st.session.start, NOW);
+});
+
+test('an archived night ends when it wound down, not when the app was next opened', () => {
+  const st = fresh();
+  G.addDrink(st, 'beer', NOW - 50 * H);
+  G.addDrink(st, 'beer', NOW - 49 * H);
+  G.rollover(st, NOW);
+  const night = st.history[0];
+  assert.ok(night.end > NOW - 49 * H && night.end < NOW - 45 * H, `ended ${(NOW - night.end) / H}h ago`);
+  assert.ok(night.curve.length < 60, `curve has ${night.curve.length} points`);
+});
+
+test('logging a round from three hours ago does not end the night', () => {
+  const st = fresh();
+  G.insertDrink(st, 'beer', NOW - 3 * H, NOW);
+  assert.equal(G.rollover(st, NOW + M), null);
+  assert.ok(st.session);
+});
+
+test('a slow evening stays one night', () => {
+  const st = fresh();
+  G.addDrink(st, 'beer', NOW);
+  assert.equal(G.rollover(st, NOW + 170 * M), null);
+  G.addDrink(st, 'wine', NOW + 170 * M);
+  assert.equal(st.history.length, 0);
+  assert.equal(st.session.drinks.length, 2);
+});
+
+test('the morning check-in counts once, however many times it is answered', () => {
+  const st = fresh();
+  G.addDrink(st, 'beer', NOW - 20 * H);
+  const night = G.rollover(st, NOW);
+  G.checkIn(st, night.id, 5, 3);
+  G.checkIn(st, night.id, 5, 3);
+  assert.equal(st.profile.feelScale, 0.95);
+});
+
+test('zones stay a real window', () => {
+  for (const z of [{ floor: 0.03, ceil: 0.02 }, { floor: -0.01, ceil: 0.001 }, { floor: 0.1, ceil: 0.4 }]) {
+    const c = G.clampZone(z);
+    assert.ok(c.floor >= 0.005, JSON.stringify(c));
+    assert.ok(c.ceil - c.floor >= 0.008 - 1e-9, JSON.stringify(c));
+    assert.ok(c.ceil <= 0.30, JSON.stringify(c));
+  }
+});
+
+test('a round pinned earlier than the plan holds until it arrives, then says go', () => {
+  const st = fresh();
+  G.addDrink(st, 'shot', NOW - 30 * M);
+  G.addDrink(st, 'shot', NOW - 15 * M);
+  G.addDrink(st, 'shot', NOW);
+  const pin = NOW + 20 * M;
+  st.session.nextAt = pin;
+  assert.equal(G.analyze(st, NOW + 19.6 * M).tNext, pin);
+  assert.equal(G.analyze(st, pin + M).state === 'go' || G.analyze(st, pin + M).state === 'ease', true);
+});
+
+test('a pin further out than the plan can see is ignored', () => {
+  const st = fresh();
+  G.addDrink(st, 'beer', NOW);
+  st.session.nextAt = NOW + 4 * H;
+  assert.equal(G.analyze(st, NOW).pinned, false);
+});
+
+test('five beers over two hours after dinner peak in a plausible range for a 150 lb man', () => {
+  const st = fresh();
+  for (let k = 0; k < 5; k++) { const d = G.addDrink(st, 'beer', NOW - 150 * M + k * 30 * M); d.end = d.start + 25 * M; }
+  const an = G.analyze(st, NOW);
+  assert.ok(an.peak > 0.045 && an.peak < 0.075, `peak ${an.peak}`);
+});
+
+test('a meal before the night softens the early drinks, not the ones hours later', () => {
+  const night = meal => {
+    const st = fresh(); st.prefs.meal = meal;
+    for (let k = 0; k < 6; k++) { const d = G.addDrink(st, 'beer', NOW - 6 * H + k * H); d.end = d.start + 30 * M; }
+    const an = G.analyze(st, NOW), at = h => an.p50[Math.floor((NOW - 6 * H + h * H - an.t0) / M)];
+    return { early: at(1.5), late: at(5.9) };
+  };
+  const fed = night(true), empty = night(false);
+  assert.ok(fed.early < 0.75 * empty.early, `early fed ${fed.early} vs empty ${empty.early}`);
+  assert.ok(fed.late > 0.85 * empty.late, `late fed ${fed.late} vs empty ${empty.late}`);
+});
+
+test('full sail gets a heavy drinker into their zone and keeps them there', () => {
+  const st = fresh();
+  st.profile = { sex: 'm', weightKg: 110, heightCm: 190, age: 35, freq: 'often', flush: 'no', buzzN: 8, farN: 18 };
+  st.prefs.vibe = 'send';
+  const an = G.analyze(st, NOW), { floor, ceil } = an.band;
+  const first = Array.from(an.pl50).findIndex(v => v >= floor);
+  assert.ok(first > 0 && first < 180, `reached the zone after ${first} min`);
+  for (let k = first; k < 180; k++) assert.ok(an.pl50[k] <= ceil, `over the ceiling at minute ${k}`);
+});
+
+test('a bottle of soju is sipped until the next glass, and heavy drinkers can plan by the bottle', () => {
+  const st = fresh();
+  G.addDrink(st, 'soju', NOW);
+  G.addDrink(st, 'beer', NOW + 25 * M);
+  assert.equal(st.session.drinks[0].end, NOW + 25 * M);
+  const heavy = fresh();
+  heavy.profile = { sex: 'm', weightKg: 110, heightCm: 190, age: 35, freq: 'often', flush: 'no', buzzN: 8, farN: 18 };
+  heavy.prefs.lastType = 'soju';
+  const an = G.analyze(heavy, NOW);
+  assert.ok(an.plan.length >= 3, `${an.plan.length} bottles planned`);
+  assert.ok(Math.max(...an.pl50) >= an.band.floor && Math.max(...an.pl50) <= an.band.ceil);
+});
+
+test('in the zone with no room for a whole bottle more says coast, not ease off', () => {
+  const st = fresh();
+  st.profile = { sex: 'f', weightKg: 57, heightCm: 163, age: 28, freq: 'rare', flush: 'some', buzzN: 2, farN: 4 };
+  st.prefs.vibe = 'send';
+  const d = G.addDrink(st, 'soju', NOW - 75 * M); d.end = NOW - 15 * M;
+  const an = G.analyze(st, NOW);
+  assert.ok(an.med >= an.band.floor, `at ${an.med}, zone from ${an.band.floor}`);
+  assert.equal(an.state, 'coast');
+});
+
+// Pours whenever the app says go, for four hours, and returns minutes in and over the zone.
+function follow(st, from) {
+  let inZone = 0, over = 0;
+  for (let t = from; t < from + 6 * H; t += 2 * M) {
+    const an = G.analyze(st, t), { floor, ceil } = an.band;
+    if (an.med >= floor && an.med <= ceil) inZone += 2;
+    if (an.med > ceil) over += 2;
+    if ((t === from || an.state === 'go') && t < from + 4 * H) G.pour(st, st.prefs.lastType, t);
+  }
+  return { inZone, over };
+}
+
+test('following the app on full sail gets a heavy beer drinker into the zone, and never over it', () => {
+  const st = fresh();
+  st.profile = { sex: 'm', weightKg: 110, heightCm: 190, age: 35, freq: 'often', flush: 'no', buzzN: 8, farN: 18 };
+  st.prefs.vibe = 'send';
+  const r = follow(st, NOW);
+  assert.ok(r.inZone >= 120, `${r.inZone} min in the zone`);
+  assert.equal(r.over, 0);
+});
+
+test('following a soju plan never goes over the ceiling', () => {
+  const st = fresh();
+  st.prefs = { ...st.prefs, lastType: 'soju', vibe: 'send', meal: false };
+  const r = follow(st, NOW);
+  assert.ok(r.inZone >= 120, `${r.inZone} min in the zone`);
+  assert.equal(r.over, 0);
+});
+
+test('removing the glass that closed another leaves only the newest open', () => {
+  const st = fresh();
+  G.addDrink(st, 'soju', NOW - 30 * M);
+  const mid = G.addDrink(st, 'beer', NOW - 25 * M);
+  const last = G.addDrink(st, 'beer', NOW - 5 * M);
+  G.removeDrink(st, mid.id, NOW);
+  assert.equal(G.analyze(st, NOW).active.id, last.id);
+  assert.equal(st.session.drinks.filter(d => d.end == null).length, 1);
+});
+
+test('moving an old glass in next to an open one leaves one open', () => {
+  const st = fresh();
+  const old = G.addDrink(st, 'beer', NOW - 3 * H);
+  G.addDrink(st, 'soju', NOW - 20 * M);
+  G.moveDrink(st, old.id, NOW - 5 * M, NOW);
+  assert.equal(G.analyze(st, NOW).active.id, old.id);
+  assert.equal(st.session.drinks.filter(d => d.end == null).length, 1);
+});
+
+test('under the zone with no room for a whole bottle says go smaller, not that you are set', () => {
+  const st = fresh();
+  st.profile = { sex: 'f', weightKg: 50, heightCm: 157, age: 25, freq: 'rare', flush: 'some', buzzN: 2, farN: 4 };
+  st.prefs.vibe = 'chill';
+  G.addDrink(st, 'beer', NOW - 2 * H);
+  st.prefs.lastType = 'soju';
+  const an = G.analyze(st, NOW);
+  assert.ok(an.med < an.band.floor);
+  assert.equal(an.state, 'smaller');
+});
+
+test('dragging a different glass into the future previews the plan that dropping it commits', () => {
+  const st = fresh();
+  st.profile = { ...profile(), weightKg: 100 };
+  G.addDrink(st, 'soju', NOW - 90 * M);
+  const t = NOW + 20 * M, preview = G.analyze(st, NOW).whatIf(t, 'beer').plan;
+  st.prefs.lastType = 'beer'; st.session.nextAt = t;
+  assert.deepEqual(G.analyze(st, NOW).plan.slice(1), preview);
+});
