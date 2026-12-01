@@ -1,0 +1,85 @@
+@font-face{font-family:'Poiret One';font-weight:400;font-display:swap;src:url(../fonts/PoiretOne.woff2) format('woff2')}
+@font-face{font-family:'Ganbei Marcellus';font-weight:400;font-display:swap;src:url(../fonts/Marcellus.woff2) format('woff2')}
+[data-theme=deco] {
+  --bg-solid: #07100d;
+  --bg: radial-gradient(110% 46% at 50% -6%, rgba(46,125,96,.20), transparent 68%), radial-gradient(140% 70% at 50% 118%, rgba(0,0,0,.5), transparent 60%);
+  --ink: #efe7d3;
+  --muted: #8d9a8c;
+  --line: #1d2f27;
+  --chip-line: #33493d;
+  --accent: #cfae68;
+  --zone: #46c887;
+  --band: #d9cba6;
+  --ceil: #e58a6c;
+  --sheet-bg: #0b1612;
+  --card-solid: #091410;
+  --sel-bg: #0f2019;
+  --sel-ink: #cfae68;
+  --sel-shadow: inset 0 0 0 1px rgba(207,174,104,.5);
+  --sel-line: rgba(207,174,104,.5);
+  --pour-bg: #17654a;
+  --pour-ink: #f0dfae;
+  --pour-shadow: inset 0 0 0 3px #17654a, inset 0 0 0 4px rgba(224,195,130,.55);
+  --pour-font: 'Ganbei Marcellus', Georgia, serif;
+  --pour-size: 13px;
+  --pour-track: .3em;
+  --emboss-light: rgba(230,255,240,.07);
+  --emboss-dark: rgba(0,0,0,.8);
+  --grain: .07;
+  --radius: 2px;
+  --radius-lg: 2px;
+  --sheet-radius: 4px;
+  --display-font: 'Poiret One', 'Ganbei Marcellus', sans-serif;
+  --num-font: 'Ganbei Josefin', sans-serif;
+  --body-font: 'Ganbei Josefin', system-ui, sans-serif;
+  --caps-font: 'Ganbei Marcellus', Georgia, serif;
+  --chart-font: 'Ganbei Josefin', sans-serif;
+  --mark-font: 'Mark Serif', 'Noto Serif CJK SC', serif;
+  --mark-weight: 500;
+  --mark-size: 20px;
+  --mark-track: .06em;
+  --mark-color: #cfae68;
+  --body-size: 15px;
+  --caps-size: 10.5px;
+  --caps-track: .3em;
+  --big-size: 70px;
+  --unit-size: .26em;
+  --word-size: 50px;
+  --sub-size: 14.5px;
+  --sub-lg: 15.5px;
+  --control-size: 14px;
+  --choice-size: 18px;
+  --strip-size: 10.5px;
+  --strip-track: .08em;
+  --h2-size: 32px;
+  --hero-size: 78px;
+  --zone-size: 40px;
+  --wheel-size: 24px;
+  --you-size: 22px;
+  --zone-label: 400 13.5px 'Ganbei Josefin', sans-serif;
+  --medal-line: #cfae68; --medal-ink: #cfae68;
+  --medal-shadow: inset 0 0 0 3px #0b1612, inset 0 0 0 4px rgba(207,174,104,.4), 0 6px 16px rgba(0,0,0,.5);
+  --pick-bg: #0a1712; --pick-line: #24382f; --pick-ring: rgba(207,174,104,.28); --pick-radius: 2px;
+}
+:root[data-theme=deco] .barName { letter-spacing: .28em; }
+:root[data-theme=deco] .eyebrow, :root[data-theme=deco] .stepBody.center .q { display: flex; align-items: center; justify-content: center; gap: 12px; }
+:root[data-theme=deco] .eyebrow:not(:empty)::before, :root[data-theme=deco] .eyebrow:not(:empty)::after, :root[data-theme=deco] .stepBody.center .q::before, :root[data-theme=deco] .stepBody.center .q::after { content: ''; width: 22px; height: 3px; border-top: 1px solid var(--accent); border-bottom: 1px solid var(--accent); opacity: .55; }
+:root[data-theme=deco] .stateBig:not(.word) { font-weight: 200; letter-spacing: 0; }
+:root[data-theme=deco] .stateBig small { font-family: 'Ganbei Marcellus', serif; letter-spacing: .2em; text-transform: uppercase; margin-left: .35em; }
+:root[data-theme=deco] .stateBig.word { letter-spacing: .04em; }
+:root[data-theme=deco] .primary { text-transform: uppercase; }
+:root[data-theme=deco] .sheet { border-top-color: rgba(207,174,104,.35); }
+:root[data-theme=deco] .sheet h3 { font-size: 26px; letter-spacing: .04em; }
+:root[data-theme=deco] .step h2 { letter-spacing: .03em; }
+:root[data-theme=deco] .zoneSummary { color: var(--accent); }
+:root[data-theme=deco] .stateBig.word, :root[data-theme=deco] .step h2, :root[data-theme=deco] .sheet h3, :root[data-theme=deco] .zoneSummary { -webkit-text-stroke: .35px currentColor; }
+:root[data-theme=deco] .wheelItem.sel, :root[data-theme=deco] .tolRow .counter b, :root[data-theme=deco] .youGrid b { color: var(--accent); }
+:root[data-theme=deco] .infoItem b, :root[data-theme=deco] .feelChoices b { font-family: 'Ganbei Marcellus', serif; font-weight: 400; font-size: 15px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+:root[data-theme=deco] .night b { font-weight: 400; }
+:root[data-theme=deco] .heroMark { color: var(--accent); }
+:root[data-theme=deco] .fine, :root[data-theme=deco] .youGrid small { letter-spacing: .06em; }
+:root[data-theme=deco] .wheelItem, :root[data-theme=deco] .youGrid b, :root[data-theme=deco] .counter b, :root[data-theme=deco] .stepRow b, :root[data-theme=deco] .tolRow b, :root[data-theme=deco] .choices button { font-weight: 300; }
+.barCard[data-theme=deco] b, .miniBar[data-theme=deco] b { font-family: 'Poiret One', sans-serif; font-weight: 400; font-size: 18px; letter-spacing: .2em; text-transform: uppercase; color: #e6c98a; -webkit-text-stroke: .4px currentColor; line-height: 1.5; margin-right: -.2em; max-width: 7em; text-align: center; }
+.miniBar[data-theme=deco] b { font-size: 15.5px; -webkit-text-stroke: .35px currentColor; }
+.barCard[data-theme=deco] .daisy { stroke: #cfae68; stroke-width: .9; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.barCard[data-theme=deco] .plinth { stroke: rgba(207,174,104,.45); stroke-width: .8; }

@@ -10,7 +10,11 @@
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="base.css">
-<link rel="stylesheet" id="themeCss" href="tiki.css">
+<link rel="stylesheet" href="bars/tiki.css">
+<link rel="stylesheet" href="bars/space.css">
+<link rel="stylesheet" href="bars/deco.css">
+<link rel="stylesheet" href="bars/noir.css">
+<script src="core.js"></script>
 <script src="theme.js"></script>
 </head>
 <body>
@@ -67,12 +71,7 @@
   <div class="drawerHead"><span class="mark" lang="zh-Hans">干杯</span></div>
 
   <div class="q">Bar</div>
-  <div class="miniBars">
-    <button class="miniBar barTiki" data-theme="tiki"><b></b></button>
-    <button class="miniBar barSpace" data-theme="space"><b></b></button>
-    <button class="miniBar barDeco" data-theme="deco"><b></b></button>
-    <button class="miniBar barNoir" data-theme="noir"><b></b></button>
-  </div>
+  <div id="miniBars" class="miniBars"></div>
 
   <div class="q">Tonight</div>
   <div class="seg" data-name="meal"><button data-v="1">Ate</button><button data-v="0">No food</button></div>
@@ -133,24 +132,7 @@
     <div class="stepBody center">
       <div class="heroMark" lang="zh-Hans">干杯</div>
       <div class="q">Pick your bar</div>
-      <div class="bars">
-        <button class="barCard barTiki" data-theme="tiki">
-          <svg class="barArt" viewBox="0 0 80 56"><path class="moon" d="M22 40.5a18 18 0 0 1 36 0z"/><path class="cut" d="M24.5 33h31M23 36.5h34"/><path class="sea" d="M4 40.5h72M26 45h28M31 49h18M35 53h10"/></svg>
-          <b>Night Orchid</b>
-        </button>
-        <button class="barCard barSpace" data-theme="space">
-          <svg class="barArt" viewBox="0 0 80 56"><g transform="rotate(-14 40 28)"><ellipse class="ring" cx="40" cy="28" rx="30" ry="8"/><circle class="planet" cx="40" cy="28" r="14"/><path class="ring" d="M10 28A30 8 0 0 0 70 28"/></g><circle class="dot" cx="68" cy="11" r="1.8"/></svg>
-          <b>Saturn Lounge</b>
-        </button>
-        <button class="barCard barDeco" data-theme="deco">
-          <svg class="barArt" viewBox="0 0 80 56"><g transform="translate(40 30) scale(2.4)"><path class="daisy" d="M-4.3 2.6L-11 3.2L-14.3 -0.6L-9.4 -1.8zM-2.6 .4L-8.4 -3.1L-8.8 -8.1L-4.2 -6.2zM0 -.5L-2.6 -6.7L0 -11L2.6 -6.7zM2.6 .4L4.2 -6.2L8.8 -8.1L8.4 -3.1zM4.3 2.6L9.4 -1.8L14.3 -.6L11 3.2zM-3 4a3 3 0 0 1 6 0zM0 4v5"/></g><path class="plinth" d="M31 53h18M34 55.5h12"/></svg>
-          <b>Emerald Daisy</b>
-        </button>
-        <button class="barCard barNoir" data-theme="noir">
-          <svg class="barArt" viewBox="0 0 80 56"><g transform="translate(40 49) scale(1.92)"><path class="skull" d="M0 -23C5.2 -23 8.4 -19.3 8.4 -14.2C8.4 -11.6 7.8 -9.8 7.1 -8.3L6.9 -5.9Q4.6 -5 3.9 -3.5L3.5 .5H-3.5L-3.9 -3.5Q-4.6 -5 -6.9 -5.9L-7.1 -8.3C-7.8 -9.8 -8.4 -11.6 -8.4 -14.2C-8.4 -19.3 -5.2 -23 0 -23zM1.3 -11.4Q1.4 -14.2 4 -14.4Q6.6 -14.3 6.6 -11.6Q6.5 -8.6 4.1 -8.6Q1.4 -8.8 1.3 -11.4zM-1.3 -11.4Q-1.4 -14.2 -4 -14.4Q-6.6 -14.3 -6.6 -11.6Q-6.5 -8.6 -4.1 -8.6Q-1.4 -8.8 -1.3 -11.4zM0 -8.6L1 -5.6Q0 -5.1 -1 -5.6z"/><path class="teeth" d="M-1.75 -2.7V.5M0 -3V.5M1.75 -2.7V.5"/></g></svg>
-          <b>Café L’Inferno</b>
-        </button>
-      </div>
+      <div id="bars" class="bars"></div>
       <a class="gh" href="https://github.com/dragland" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg><span>@dragland</span></a>
     </div>
   </section>
@@ -237,7 +219,10 @@
   </section>
 </div>
 
-<script src="core.js"></script>
+<script src="bars/tiki.js"></script>
+<script src="bars/space.js"></script>
+<script src="bars/deco.js"></script>
+<script src="bars/noir.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

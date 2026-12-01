@@ -1,9 +1,10 @@
 importScripts('core.js');
 const G = self.Ganbei;
-const CACHE = 'ganbei-v65';
-const ASSETS = ['./', 'index.html', 'theme.js', 'app.js', 'core.js', 'base.css', 'space.css', 'tiki.css', 'deco.css', 'noir.css', 'fonts.css',
+const CACHE = 'ganbei-v66';
+const ASSETS = ['./', 'index.html', 'theme.js', 'app.js', 'core.js', 'base.css', 'fonts.css', ...G.BARS.flatMap(b => [`bars/${b}.css`, `bars/${b}.js`]),
   'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'badge-96.png',
-  'fonts/Michroma.woff2', 'fonts/Inter.woff2', 'fonts/Cormorant.woff2', 'fonts/Cormorant-italic.woff2', 'fonts/Josefin.woff2', 'fonts/PoiretOne.woff2', 'fonts/Marcellus.woff2', 'fonts/mark-serif.woff2', 'fonts/mark-sans.woff2', 'fonts/BodoniModa.woff2', 'fonts/BodoniModa-italic.woff2'];
+  'fonts/Inter.woff2', 'fonts/Josefin.woff2', 'fonts/mark-serif.woff2', 'fonts/Cormorant.woff2', 'fonts/Cormorant-italic.woff2', 'fonts/Michroma.woff2', 'fonts/mark-sans.woff2',
+  'fonts/PoiretOne.woff2', 'fonts/Marcellus.woff2', 'fonts/BodoniModa.woff2', 'fonts/BodoniModa-italic.woff2'];
 const OWN = new Set(ASSETS.map(a => new URL(a, location).href));
 
 self.addEventListener('install', e => {

@@ -1,0 +1,79 @@
+@font-face{font-family:'Michroma';font-weight:400;font-display:swap;src:url(../fonts/Michroma.woff2) format('woff2')}
+@font-face{font-family:'Mark Sans';font-weight:100 900;font-display:block;src:url(../fonts/mark-sans.woff2) format('woff2')}
+[data-theme=space] {
+  --bg-solid: #0c0c0e;
+  --bg: radial-gradient(120% 50% at 50% -10%, rgba(207,214,220,.045), transparent 60%);
+  --ink: #e9e5dc;
+  --muted: #7f8288;
+  --line: #222429;
+  --chip-line: #34373d;
+  --accent: #ff4b2b;
+  --zone: #8fa9c4;
+  --band: #cfd6dc;
+  --ceil: #f2a53a;
+  --sheet-bg: #121316;
+  --sel-bg: #14181e;
+  --sel-ink: #e9e5dc;
+  --sel-shadow: none;
+  --sel-line: #3a3f47;
+  --pour-bg: #d9d4c8;
+  --pour-ink: #0c0c0e;
+  --pour-shadow: inset 0 0 0 3px #d9d4c8, inset 0 0 0 4px rgba(12,12,14,.30);
+  --pour-font: 'Michroma', sans-serif;
+  --pour-size: 12px;
+  --pour-track: .24em;
+  --emboss-light: rgba(255,255,255,.10);
+  --emboss-dark: rgba(0,0,0,.85);
+  --grain: .08;
+  --radius: 6px;
+  --radius-lg: 6px;
+  --sheet-radius: 12px;
+  --display-font: 'Michroma', 'Inter', sans-serif;
+  --num-font: 'Michroma', 'Inter', sans-serif;
+  --body-font: 'Inter', system-ui, sans-serif;
+  --caps-font: 'Inter', system-ui, sans-serif;
+  --chart-font: 'Inter', sans-serif;
+  --mark-font: 'Mark Sans', 'Noto Sans CJK SC', sans-serif;
+  --mark-weight: 500;
+  --mark-size: 17px;
+  --mark-track: .02em;
+  --mark-color: #e9e5dc;
+  --caps-size: 10px;
+  --caps-track: .24em;
+  --big-size: 46px;
+  --word-size: 30px;
+  --sub-size: 13px;
+  --control-size: 13.5px;
+  --strip-size: 10.5px;
+  --strip-track: .08em;
+  --h2-size: 26px;
+  --hero-size: 60px;
+  --zone-size: 19px;
+  --wheel-size: 17px;
+  --you-size: 14px;
+  --zone-label: 600 10.5px 'Inter', sans-serif;
+  --medal-line: #e9e5dc; --medal-ink: #e9e5dc; --medal-shadow: 0 6px 16px rgba(0,0,0,.5);
+  --pick-bg: #0c0c0e; --pick-line: #26292e; --pick-ring: rgba(233,229,220,.16); --pick-radius: 6px;
+}
+:root[data-theme=space] .mark::before { content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #ff4b2b; margin-right: 10px; vertical-align: middle; }
+:root[data-theme=space] .eyebrow, :root[data-theme=space] .q { font-weight: 500; }
+:root[data-theme=space] .stateBig { letter-spacing: .02em; }
+:root[data-theme=space] .stateBig.word { text-transform: uppercase; letter-spacing: .14em; padding-left: .14em; white-space: normal; line-height: 1.25; }
+:root[data-theme=space] body[data-state=go] .stateBig.word { font-size: 44px; letter-spacing: .2em; padding-left: .2em; line-height: 1.08; }
+:root[data-theme=space] .seg button.on { position: relative; }
+:root[data-theme=space] .seg button.on::before { content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #ff4b2b; margin-right: 7px; vertical-align: middle; }
+:root[data-theme=space] .sheet h3 { font-size: 12.5px; letter-spacing: .2em; text-transform: uppercase; }
+:root[data-theme=space] .primary { text-transform: uppercase; }
+:root[data-theme=space] .step h2 { font-size: 17px; text-transform: uppercase; letter-spacing: .14em; line-height: 1.5; }
+:root[data-theme=space] .zoneSummary { text-transform: uppercase; letter-spacing: .1em; }
+:root[data-theme=space] .counter b { font-size: 32px; }
+:root[data-theme=space] .infoItem b { font-family: 'Inter', sans-serif; }
+:root[data-theme=space] .feelChoices b { font-weight: 400; font-size: 11.5px; letter-spacing: .16em; text-transform: uppercase; }
+:root[data-theme=space] .heroMark { font-weight: 300; position: relative; width: 132px; height: 132px; display: grid; place-items: center; border: 1.5px solid #ff4b2b; border-radius: 50%; font-size: 40px; letter-spacing: .02em; }
+:root[data-theme=space] .choices button { font-weight: 500; }
+:root[data-theme=space] .choices button.on::before { content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #ff4b2b; margin-right: 10px; vertical-align: middle; }
+.barCard[data-theme=space] b, .miniBar[data-theme=space] b { font-family: 'Michroma', sans-serif; font-weight: 400; font-size: 12px; letter-spacing: .26em; text-transform: uppercase; line-height: 1.6; }
+.miniBar[data-theme=space] b { font-size: 9.5px; letter-spacing: .2em; font-style: normal; }
+.barCard[data-theme=space] .planet { fill: #0c0c0e; stroke: rgba(233,229,220,.85); stroke-width: 1; }
+.barCard[data-theme=space] .ring { stroke: rgba(233,229,220,.6); stroke-width: 1; }
+.barCard[data-theme=space] .dot { fill: #ff4b2b; }

@@ -14,6 +14,8 @@ const DRINKS = {
   wine:     { label: 'Wine',     g: 14.2, dur: 30 },                // 5 oz at 12%
 };
 const ORDER = ['beer', 'wine', 'cocktail', 'shot', 'baijiu', 'soju'];
+// The bars in picker order, the first the default. Each is bars/<id>.css and bars/<id>.js, which fills bars[<id>].
+const BARS = ['tiki', 'space', 'deco', 'noir'], bars = {};
 const N_PARTICLES = 160;
 const KM = 0.01;           // Michaelis-Menten constant, g/dL
 const HORIZON = 6 * 60;    // minutes simulated past now
@@ -54,7 +56,7 @@ async function load() {
     profile: profile || null,
     session: session || null,
     history: history || [],
-    prefs: Object.assign({ lastType: 'beer', theme: 'tiki', meal: true, vibe: 'buzzed', pendingCheck: null }, prefs || {}),
+    prefs: Object.assign({ lastType: 'beer', theme: BARS[0], meal: true, vibe: 'buzzed', pendingCheck: null }, prefs || {}),
   };
   // Another version may have stored a drink kind this one doesn't know.
   if (!DRINKS[st.prefs.lastType]) st.prefs.lastType = 'beer';
@@ -601,7 +603,7 @@ async function notify(reg, st, now, an) {
 }
 
 root.Ganbei = {
-  MIN, SOON, DRINKS, ORDER, PLAN_MIN, load, save, onSaved, analyze, tonight, pour, addDrink, insertDrink, moveDrink, removeDrink, finishActive,
+  MIN, SOON, DRINKS, ORDER, BARS, bars, PLAN_MIN, load, save, onSaved, analyze, tonight, pour, addDrink, insertDrink, moveDrink, removeDrink, finishActive,
   recordFeel, archive, rollover, checkIn, notify, notifText, band, clampZone, hm, bac, feelLevel, personal, drinksDeep,
 };
 })(typeof self !== 'undefined' ? self : this);
