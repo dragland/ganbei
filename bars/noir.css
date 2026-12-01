@@ -65,7 +65,7 @@
   --pick-bg: #0e0809; --pick-line: #33191d; --pick-ring: rgba(196,52,71,.3); --pick-radius: 2px;
   --art-candle: #ecb278; --art-ember: #c86e50; --art-wine: #961e32; --art-skull: #7d1727;
 }
-:root[data-theme=noir] { font-variation-settings: 'opsz' 7; }
+[data-theme=noir] { font-variation-settings: 'opsz' 7; }
 :root[data-theme=noir] .mark::after { content: ''; display: inline-block; width: 5px; height: 5px; background: #c43447; transform: rotate(45deg); margin-left: 10px; vertical-align: middle; position: relative; top: -1px; }
 :root[data-theme=noir] .drawerHead .mark::after { display: none; }
 :root[data-theme=noir] .barName { font-size: 9.5px; letter-spacing: .16em; }
