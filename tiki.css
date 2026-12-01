@@ -75,7 +75,6 @@ body {
 
 .heroMark { text-shadow: 0 1px 0 rgba(255,230,190,.1), 0 -1px 0 rgba(0,0,0,.7); }
 .sheet { border-radius: 12px 12px 0 0; }
-.tonightChip { border-radius: 4px; }
 .fine, .youGrid small { font-family: 'Ganbei Josefin', sans-serif; font-size: 10.5px; letter-spacing: .08em; }
 body { --medal-radius: 50%; --medal-line: #e3a548; --medal-ink: #e3a548; --medal-shadow: inset 0 0 0 3px #22160f, inset 0 0 0 4px rgba(227,165,72,.4), 0 6px 16px rgba(0,0,0,.45); }
 .heroMark { color: var(--ink); }

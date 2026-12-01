@@ -22,9 +22,14 @@ const OUTRIGGER = new Path2D('M-15 5.5q15 5.5 30 0 M-1.5 4V-19 M-1.5 -19Q12 -8 1
 const BARS = {
   tiki: { name: 'Night Orchid', go: 'Ganbei!', done: 'Ashore', coast: 'Drift', zone: 'the zone',
     vibes: { chill: 'Calm seas', buzzed: 'Trade winds', send: 'Full sail' } },
-  space: { name: 'Saturn Club', go: 'Go', done: 'Landed', coast: 'Coast', zone: 'ZONE',
+  space: { name: 'Saturn Club', pre: 'T−', go: 'Go', done: 'Landed', coast: 'Coast', zone: 'ZONE',
     vibes: { chill: 'Low orbit', buzzed: 'Transit', send: 'Full burn' } },
+  deco: { name: 'Deco', go: 'Go', done: 'Done', coast: 'Coast', zone: 'the zone',
+    vibes: { chill: 'Chill', buzzed: 'Buzzed', send: 'Send' } },
+  noir: { name: 'Noir', go: 'Go', done: 'Done', coast: 'Coast', zone: 'the zone',
+    vibes: { chill: 'Chill', buzzed: 'Buzzed', send: 'Send' } },
 };
+const THEMES = Object.keys(BARS);
 const PAST = 2 * 60 * MIN;
 
 let st, an = null, reg = null, lastNotif = '', hits = [];
@@ -36,6 +41,7 @@ let cap = null, capLast = 0;
 const CAP = { text: 'how’s it feel?', type: 60, hold: 7000, fade: 700, every: 10 * MIN };
 const theme = () => st.prefs.theme;
 const BAR = () => BARS[theme()] || BARS.tiki;
+const LOOK = () => LOOKS[theme()] || LOOKS.tiki;
 const persist = () => G.save(st);
 const unpin = () => { if (st.session) st.session.nextAt = null; };
 const pad = n => String(n).padStart(2, '0');
@@ -129,7 +135,7 @@ function feelDue() {
 
 const clock = t => G.hm(t).replace(/(am|pm)$/, '<small>$1</small>');
 function countdown(ms) {
-  const pre = theme() === 'space' ? 'T−' : '';
+  const pre = BAR().pre || '';
   const s = Math.max(0, Math.round(ms / 1000));
   if (s < 120) return `${pre}${Math.floor(s / 60)}:${pad(s % 60)}`;
   const m = Math.round(s / 60);
@@ -194,7 +200,7 @@ function hero() {
 }
 function tick() { if (an && !zoneDrag && !dragging && !place) { hero(); if (!cap && feelDue()) { if (Date.now() - capLast > CAP.every) ask(); else draw(); } } }
 
-function speak(c, xr, yr, W, plotT, col, tiki) {
+function speak(c, xr, yr, W, plotT, col) {
   const text = cap.text, el = Date.now() - cap.t, n = Math.min(text.length, Math.floor(el / CAP.type)), typing = n < text.length;
   const out = text.length * CAP.type + CAP.hold, a = el > out ? Math.max(0, 1 - (el - out) / CAP.fade) : 1;
   c.font = col.voice('600 15px', '500 12px');
@@ -202,7 +208,7 @@ function speak(c, xr, yr, W, plotT, col, tiki) {
   const x = Math.max(8, Math.min(xr - full / 2, W - 8 - full));
   let y = yr - 40;
   if (y < plotT + 10) y = yr + 30;
-  y += tiki ? 1 : 0;
+  y += LOOK().voiceDy || 0;
   c.globalAlpha = a; c.textAlign = 'left'; c.textBaseline = 'middle'; c.lineJoin = 'round';
   c.strokeStyle = alpha(col.bg, 0.85); c.lineWidth = 4; c.strokeText(text.slice(0, n), x, y);
   c.fillStyle = col.ink; c.fillText(text.slice(0, n), x, y);
@@ -232,41 +238,59 @@ function alpha(c, a) {
   return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`;
 }
 
-function scenery(c, W, plotT, plotB, Y, b, col) {
-  if (theme() === 'tiki') {
-    const r = 40, cx = W - 74, cy = plotB;
-    c.save(); c.beginPath(); c.rect(0, 0, W, plotB); c.clip();
-    c.fillStyle = alpha(col.ink, 0.16); c.beginPath(); c.arc(cx, cy, r, Math.PI, 0); c.fill();
-    c.globalCompositeOperation = 'destination-out';
-    [[9, 2.5], [17, 2], [25, 1.5]].forEach(([dy, h]) => c.fillRect(cx - r, cy - dy, 2 * r, h));
-    c.restore();
-  } else {
-    c.strokeStyle = alpha(col.ink, 0.06); c.lineWidth = 1;
-    for (let v = 0.01; Y(v) > plotT; v += 0.01) { c.beginPath(); c.moveTo(0, Math.round(Y(v)) + .5); c.lineTo(W, Math.round(Y(v)) + .5); c.stroke(); }
-    c.save(); c.beginPath(); c.rect(0, plotT, W, plotB - plotT); c.clip();
-    c.strokeStyle = alpha(col.ink, 0.07); c.beginPath(); c.arc(W * 0.3, plotB + 700 - 30, 700, Math.PI * 1.1, Math.PI * 1.9); c.stroke();
-    c.restore();
-    let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+// Each bar's hand on the chart. scenery: behind everything; past: texture under the drunk curve, clipped to it,
+// fadeX already fades toward now; rider: the mark at the curve's tip, already translated there; voice: canvas font for the spoken prompt.
+const LOOKS = {
+  tiki: {
+    voice: (t, s, col) => `italic ${t} ${cssVar('--display-font')}`, voiceDy: 1,
+    scenery(c, W, plotT, plotB, Y, b, col) {
+      const r = 40, cx = W - 74, cy = plotB;
+      c.save(); c.beginPath(); c.rect(0, 0, W, plotB); c.clip();
+      c.fillStyle = alpha(col.ink, 0.16); c.beginPath(); c.arc(cx, cy, r, Math.PI, 0); c.fill();
+      c.globalCompositeOperation = 'destination-out';
+      [[9, 2.5], [17, 2], [25, 1.5]].forEach(([dy, h]) => c.fillRect(cx - r, cy - dy, 2 * r, h));
+      c.restore();
+    },
+    past(c, xn, plotT, plotB, fadeX, col) {
+      fadeX.addColorStop(0, alpha(col.zone, 0.3)); fadeX.addColorStop(1, alpha(col.zone, 0));
+      c.strokeStyle = fadeX; c.lineWidth = 1;
+      for (let y = plotB - 6; y > plotT; y -= 9) { c.beginPath(); c.moveTo(0, y + .5); c.lineTo(xn, y + .5); c.stroke(); }
+    },
+    rider(c, ghost, col) {
+      c.strokeStyle = alpha(col.accent, ghost ? 0.85 : 1); c.lineWidth = ghost ? 1.5 : 1.75; c.lineJoin = 'round'; c.lineCap = 'round';
+      if (ghost) c.setLineDash([3, 2.5]);
+      c.translate(0, -8); c.stroke(OUTRIGGER); c.setLineDash([]);
+    },
+  },
+  space: {
+    voice: (t, s, col) => `${s} ${col.font}`,
+    scenery(c, W, plotT, plotB, Y, b, col) {
+      c.strokeStyle = alpha(col.ink, 0.06); c.lineWidth = 1;
+      for (let v = 0.01; Y(v) > plotT; v += 0.01) { c.beginPath(); c.moveTo(0, Math.round(Y(v)) + .5); c.lineTo(W, Math.round(Y(v)) + .5); c.stroke(); }
+      c.save(); c.beginPath(); c.rect(0, plotT, W, plotB - plotT); c.clip();
+      c.strokeStyle = alpha(col.ink, 0.07); c.beginPath(); c.arc(W * 0.3, plotB + 700 - 30, 700, Math.PI * 1.1, Math.PI * 1.9); c.stroke();
+      c.restore();
+      let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
     for (let k = 0, drawn = 0; k < 80 && drawn < 18; k++) {
-      const x = rnd() * W, y = plotT + rnd() * (plotB - plotT);
-      if (y > Y(b.ceil) - 6 && y < Y(b.floor) + 6) continue;
-      drawn++; c.fillStyle = alpha(col.ink, 0.15 + rnd() * 0.3); c.fillRect(x, y, 1, 1);
-    }
-  }
-}
-
-function drawRider(c, ghost, col) {
-  if (theme() === 'tiki') {
-    c.strokeStyle = alpha(col.accent, ghost ? 0.85 : 1); c.lineWidth = ghost ? 1.5 : 1.75; c.lineJoin = 'round'; c.lineCap = 'round';
-    if (ghost) c.setLineDash([3, 2.5]);
-    c.translate(0, -8); c.stroke(OUTRIGGER); c.setLineDash([]);
-  } else {
-    c.strokeStyle = alpha(col.accent, ghost ? 0.8 : 1); c.lineWidth = ghost ? 1.3 : 1.5; c.lineJoin = 'round'; c.lineCap = 'round';
-    if (ghost) c.setLineDash([2.5, 2.5]);
-    c.rotate(ghost ? 0 : Math.max(-0.5, Math.min(0.5, -Math.atan(an.slope * 14)))); c.translate(0, -4);
-    c.stroke(ROCKET); c.setLineDash([]);
-  }
-}
+        const x = rnd() * W, y = plotT + rnd() * (plotB - plotT);
+        if (y > Y(b.ceil) - 6 && y < Y(b.floor) + 6) continue;
+        drawn++; c.fillStyle = alpha(col.ink, 0.15 + rnd() * 0.3); c.fillRect(x, y, 1, 1);
+      }
+    },
+    past(c, xn, plotT, plotB, fadeX, col) {
+      fadeX.addColorStop(0, alpha(col.ink, 0.07)); fadeX.addColorStop(1, alpha(col.ink, 0));
+      c.fillStyle = fadeX; c.fillRect(0, plotT, xn, plotB - plotT);
+    },
+    rider(c, ghost, col) {
+      c.strokeStyle = alpha(col.accent, ghost ? 0.8 : 1); c.lineWidth = ghost ? 1.3 : 1.5; c.lineJoin = 'round'; c.lineCap = 'round';
+      if (ghost) c.setLineDash([2.5, 2.5]);
+      c.rotate(ghost ? 0 : Math.max(-0.5, Math.min(0.5, -Math.atan(an.slope * 14)))); c.translate(0, -4);
+      c.stroke(ROCKET); c.setLineDash([]);
+    },
+  },
+};
+LOOKS.deco = { ...LOOKS.space };
+LOOKS.noir = { ...LOOKS.space };
 
 function draw() {
   const cv = $('chart'), dpr = window.devicePixelRatio || 1;
@@ -280,8 +304,8 @@ function draw() {
     ink: cssVar('--ink'), muted: cssVar('--muted'), accent: cssVar('--accent'), zone: cssVar('--zone'),
     band: cssVar('--band'), ceil: cssVar('--ceil'), font: cssVar('--chart-font') || 'sans-serif', bg: cssVar('--card-solid') || cssVar('--bg-solid') || '#000',
   };
-  const now = Date.now(), b = an.band, tiki = theme() === 'tiki';
-  col.voice = (t, s) => tiki ? `italic ${t} ${cssVar('--display-font')}` : `${s} ${col.font}`;
+  const now = Date.now(), b = an.band;
+  col.voice = (t, s) => LOOK().voice(t, s, col);
   let x0 = now - PAST;
   const lastPlan = an.plan.length ? an.plan[an.plan.length - 1] : now;
   let x1 = Math.min(now + 4.5 * 60 * MIN, Math.max(now + 3 * 60 * MIN, lastPlan + 45 * MIN));
@@ -310,7 +334,7 @@ function draw() {
   const plates = { ceil: { x: W - 52, y: Y(b.ceil) - 9 }, floor: { x: W - 52, y: Y(b.floor) - 9 } };
   geo = { x0, x1, W, H, plotB, plotT, ymax, X, Y, idx, plates, scroll };
 
-  scenery(c, W, plotT, plotB, Y, b, col);
+  LOOK().scenery(c, W, plotT, plotB, Y, b, col);
 
   const yc = Y(b.ceil);
   c.fillStyle = alpha(col.zone, 0.13); c.fillRect(0, yc, W, Y(b.floor) - yc);
@@ -364,14 +388,7 @@ function draw() {
     for (let i = iA; i <= iN; i++) c.lineTo(X(tx(i)), Y(an.p50[i]));
     c.lineTo(X(tx(iN)), plotB); c.closePath(); c.clip();
     const fadeX = c.createLinearGradient(xn - 36, 0, xn, 0);
-    if (tiki) {
-      fadeX.addColorStop(0, alpha(col.zone, 0.3)); fadeX.addColorStop(1, alpha(col.zone, 0));
-      c.strokeStyle = fadeX; c.lineWidth = 1;
-      for (let y = plotB - 6; y > plotT; y -= 9) { c.beginPath(); c.moveTo(0, y + .5); c.lineTo(xn, y + .5); c.stroke(); }
-    } else {
-      fadeX.addColorStop(0, alpha(col.ink, 0.07)); fadeX.addColorStop(1, alpha(col.ink, 0));
-      c.fillStyle = fadeX; c.fillRect(0, plotT, xn, plotB - plotT);
-    }
+    LOOK().past(c, xn, plotT, plotB, fadeX, col);
     c.restore();
   }
 
@@ -451,7 +468,7 @@ function draw() {
   const gAt = fut ? explore.t : next;
   if (gAt && gAt > now + G.SOON && Math.abs(X(gAt) - X(now)) > 28) {
     const gk = Math.max(0, Math.min(ahead.length - 1, Math.floor((gAt - an.t0) / MIN) - an.kNow));
-    c.save(); c.translate(X(gAt), Y(ahead[gk])); drawRider(c, true, col); c.restore();
+    c.save(); c.translate(X(gAt), Y(ahead[gk])); LOOK().rider(c, true, col); c.restore();
   }
   const xr = X(now), yr = Y(an.med);
   geo.rider = { x: xr, y: yr - 8 };
@@ -460,7 +477,7 @@ function draw() {
     c.strokeStyle = alpha(col.accent, pulse); c.lineWidth = 1.5;
     c.beginPath(); c.arc(xr, yr - 8, 22, 0, Math.PI * 2); c.stroke();
   }
-  c.save(); c.translate(xr, yr); drawRider(c, false, col); c.restore();
+  c.save(); c.translate(xr, yr); LOOK().rider(c, false, col); c.restore();
   geo.caption = null;
   const riderOn = xr <= W + 4;
   if (!an.empty && riderOn) {
@@ -480,7 +497,7 @@ function draw() {
     c.moveTo(ax + 3, ay + dir * 3); c.lineTo(ax + (dir ? 0 : 0.5), ay + dir * 3 + (dir ? 0 : 2.5));
     c.stroke(); c.lineCap = 'butt';
   }
-  if (cap && (!an.empty || !cap.feel) && riderOn) speak(c, xr, yr, W, plotT, col, tiki);
+  if (cap && (!an.empty || !cap.feel) && riderOn) speak(c, xr, yr, W, plotT, col);
   if (explore && explore.past) {
     const i = Math.max(0, Math.min(an.p50.length - 1, idx(explore.t)));
     c.strokeStyle = alpha(col.ink, 0.45); c.lineWidth = 1;
@@ -721,7 +738,7 @@ function openDrinkSheet(d) {
 }
 
 function setTheme(t, save = true) {
-  t = t === 'space' ? 'space' : 'tiki';
+  t = THEMES.includes(t) ? t : 'tiki';
   st.prefs.theme = t;
   $('themeCss').href = t + '.css';
   try { localStorage.setItem('ganbei-theme', t); } catch (e) {}

@@ -24,8 +24,10 @@ header { display: flex; align-items: center; gap: 10px; padding: 12px 0 0; flex:
 .barName { font-family: var(--caps-font); font-size: 10.5px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mark { flex: none; white-space: nowrap; font-family: var(--mark-font); font-weight: var(--mark-weight, 700); font-size: var(--mark-size, 21px); letter-spacing: var(--mark-track, .02em); color: var(--mark-color, var(--accent)); line-height: 1; }
 .ghostbtn { width: 44px; height: 44px; border-radius: 50%; font-size: 22px; color: var(--muted); display: grid; place-items: center; }
+/* The header's right side is the same in every bar: one face, one pill. */
+.ghostbtn.info { font-family: 'Inter', system-ui, sans-serif; font-size: 18px; font-weight: 400; font-style: normal; }
 .tonightChip { padding: 7px 13px; border-radius: 999px; border: 1px solid var(--chip-line, var(--line)); color: var(--ink); opacity: .82;
-  font-family: var(--caps-font); font-size: 11px; letter-spacing: .06em; white-space: nowrap; }
+  font-family: 'Inter', system-ui, sans-serif; font-size: 11px; font-weight: 500; letter-spacing: .04em; white-space: nowrap; }
 
 main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .status { text-align: center; padding: 18px 0 2px; flex: none; }
@@ -118,6 +120,12 @@ footer { flex: none; padding: 10px 0 calc(12px + env(safe-area-inset-bottom)); d
 .barSpace .barArt .ring { stroke: #ff4b2b; stroke-width: 1; }
 .barSpace .barArt .dot { fill: #ff4b2b; }
 .barSpace.on { border-color: #ff4b2b; }
+/* deco card */
+.barDeco { background: #0d1512; color: #e8e0cc; border: 1px solid #24352d; }
+.barDeco.on { border-color: #c9a85a; }
+/* noir card */
+.barNoir { background: #0c0809; color: #e6d8d4; border: 1px solid #2c1a1c; }
+.barNoir.on { border-color: #a3242f; }
 
 .choices { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
 .choices button { display: flex; align-items: baseline; justify-content: space-between; padding: 19px 20px; border: 1px solid var(--line); border-radius: var(--radius-lg, 12px);
@@ -206,6 +214,8 @@ body[data-state=placing] .stateBig { color: var(--ink); text-shadow: none; }
 .stepRow button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); font-size: 18px; color: var(--muted); }
 .drawer > * { flex-shrink: 0; }
 .miniBar.barTiki b { font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 600; font-size: 19px; color: #e3a548; text-transform: none; letter-spacing: 0; }
+.miniBar.barDeco b { color: #c9a85a; }
+.miniBar.barNoir b { color: #e6d8d4; }
 .miniBar.barSpace b { font-family: 'Michroma', sans-serif; font-size: 9.5px; letter-spacing: .2em; text-transform: uppercase; color: #e9e5dc; font-style: normal; line-height: 1.6; }
 .barSpace .barArt .planet { fill: #09090a; stroke: rgba(233,229,220,.85); stroke-width: 1.2; }
 .barSpace .barArt .ring { fill: none; stroke: rgba(233,229,220,.6); stroke-width: 1; }

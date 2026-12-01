@@ -1,7 +1,7 @@
 importScripts('core.js');
 const G = self.Ganbei;
-const CACHE = 'ganbei-v57';
-const ASSETS = ['./', 'index.html', 'theme.js', 'app.js', 'core.js', 'base.css', 'space.css', 'tiki.css', 'fonts.css',
+const CACHE = 'ganbei-v58';
+const ASSETS = ['./', 'index.html', 'theme.js', 'app.js', 'core.js', 'base.css', 'space.css', 'tiki.css', 'deco.css', 'noir.css', 'fonts.css',
   'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'badge-96.png',
   'fonts/Michroma.woff2', 'fonts/Inter.woff2', 'fonts/Cormorant.woff2', 'fonts/Cormorant-italic.woff2', 'fonts/Josefin.woff2', 'fonts/mark-serif.woff2', 'fonts/mark-sans.woff2'];
 const OWN = new Set(ASSETS.map(a => new URL(a, location).href));

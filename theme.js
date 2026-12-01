@@ -1,1 +1,1 @@
-try { if (localStorage.getItem('ganbei-theme') === 'space') document.getElementById('themeCss').href = 'space.css'; } catch (e) {}
+try { const t = localStorage.getItem('ganbei-theme'); if (['space', 'deco', 'noir'].includes(t)) document.getElementById('themeCss').href = t + '.css'; } catch (e) {}
