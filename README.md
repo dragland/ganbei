@@ -6,6 +6,10 @@ Paces a night out: log your drinks, watch the curve, know when the next round la
   <img src="docs/backfill.gif" width="45%" />
   <img src="docs/ahead.gif" width="45%" />
 </div>
+<div align="center">
+  <img src="docs/deco.png" width="45%" />
+  <img src="docs/noir.png" width="45%" />
+</div>
 
 ## How It Works
 

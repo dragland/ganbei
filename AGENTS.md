@@ -12,7 +12,7 @@ A static PWA with no build step and no backend. State lives in IndexedDB on the 
 - `bars/<id>.css`: a bar's fonts and variables on `[data-theme=<id>]`, its overrides under `:root[data-theme=<id>]`, and its card and chip under `.barCard[data-theme=<id>]` and `.miniBar[data-theme=<id>]`. All bars load at once; cards and chips carry their own `data-theme`.
 - `bars/<id>.js`: fills `Ganbei.bars[<id>]` with the bar's name, words, card emblem and chart drawing; the contract is above `BAR` in `app.js`.
 - `tests/`: model tests, and a check that every bar is loaded, registered, scoped and precached.
-- `docs/`: the README's GIFs.
+- `docs/`: the README's GIFs and stills.
 
 ## Rules
 
