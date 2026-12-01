@@ -53,7 +53,7 @@ const whole = n => String(Math.round(n));
 const half = n => { const r = Math.round(n * 2) / 2; return r % 1 ? `${Math.floor(r) || ''}½` : String(r); };
 const std = type => DRINKS[type].g / 14;
 const tally = types => half(types.reduce((s, t) => s + std(t), 0));
-const drinks = r => r === '1' ? '1 drink' : `${r} drinks`;
+const drinks = r => r === '1' ? 'drink' : 'drinks';
 const range = (lo, hi, p = st.profile) => { const a = whole(G.drinksDeep(p, lo)), b = whole(G.drinksDeep(p, hi)); return a === b ? a : `${a}–${b}`; };
 
 async function boot() {
@@ -120,13 +120,13 @@ function fitName() {
 }
 
 function render() {
-  const se = st.session, bar = BAR(), t = G.tonight(st);
+  const se = st.session, bar = BAR(), t = G.tonight(st), zr = t.zone && range(t.zone.floor, t.zone.ceil);
   const live = !!(se && se.drinks.length);
   document.body.classList.toggle('live', live);
 
   $('barName').textContent = bar.name;
   $$('.seg[data-name=vibe] button').forEach(b => {
-    if (b.dataset.v === 'mine') { const r = t.zone && range(t.zone.floor, t.zone.ceil); b.innerHTML = r ? `${r}<small>${r === '1' ? 'drink' : 'drinks'}</small>` : ''; return; }
+    if (b.dataset.v === 'mine') { b.innerHTML = zr ? `${zr}<small>${drinks(zr)}</small>` : ''; return; }
     const vb = G.band(st.profile, b.dataset.v);
     b.innerHTML = `${bar.vibes[b.dataset.v]}<small>${range(vb.floor, vb.ceil)}</small>`;
   });
@@ -136,7 +136,7 @@ function render() {
 
   $('tonightCard').hidden = live;
   $('tonightChip').hidden = !live;
-  $('tonightChip').textContent = `${t.meal ? 'Ate' : 'No food'} · ${t.zone ? drinks(range(t.zone.floor, t.zone.ceil)) : bar.vibes[t.vibe]}`;
+  $('tonightChip').textContent = `${t.meal ? 'Ate' : 'No food'} · ${zr ? `${zr} ${drinks(zr)}` : bar.vibes[t.vibe]}`;
   $('glassBtn').hidden = !an.active;
   fitName();
 
