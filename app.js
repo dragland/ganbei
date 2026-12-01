@@ -18,7 +18,7 @@ const svg = d => `<svg class="glyph" viewBox="0 0 24 24"><path d="${d}"/></svg>`
 const P2D = {}; for (const k in GLYPH) P2D[k] = new Path2D(GLYPH[k]);
 const ROCKET_HULL = new Path2D('M0 -17c4.5 3.6 6.4 9.6 5.4 16.5H-5.4C-6.4 -7.4 -4.5 -13.4 0 -17z M-5 -4l-4.5 6.5H-5 M5 -4l4.5 6.5H5');
 const ROCKET = new Path2D(ROCKET_HULL); ROCKET.addPath(new Path2D('M0 -10.8a2.3 2.3 0 1 0 .01 0z'));
-const BAT = new Path2D('M0 -2.4L1.8 -6.2L3.1 -2.2Q7 -4 9.5 -11.5Q16.5 -11 21 -4.5Q17 -4.5 15 1Q11.5 -1.4 9 3Q5.6 1.4 2.4 4.6L0 8L-2.4 4.6Q-5.6 1.4 -9 3Q-11.5 -1.4 -15 1Q-17 -4.5 -21 -4.5Q-16.5 -11 -9.5 -11.5Q-7 -4 -3.1 -2.2L-1.8 -6.2z');
+const SKULL = 'M0 -23C5.2 -23 8.4 -19.3 8.4 -14.2C8.4 -11.6 7.8 -9.8 7.1 -8.3L6.9 -5.9Q4.6 -5 3.9 -3.5L3.5 .5H-3.5L-3.9 -3.5Q-4.6 -5 -6.9 -5.9L-7.1 -8.3C-7.8 -9.8 -8.4 -11.6 -8.4 -14.2C-8.4 -19.3 -5.2 -23 0 -23z', SKULL_HEAD = new Path2D(SKULL), SKULL_FACE = new Path2D(SKULL + 'M1.3 -11.4Q1.4 -14.2 4 -14.4Q6.6 -14.3 6.6 -11.6Q6.5 -8.6 4.1 -8.6Q1.4 -8.8 1.3 -11.4zM-1.3 -11.4Q-1.4 -14.2 -4 -14.4Q-6.6 -14.3 -6.6 -11.6Q-6.5 -8.6 -4.1 -8.6Q-1.4 -8.8 -1.3 -11.4zM0 -8.6L1 -5.6Q0 -5.1 -1 -5.6z'), SKULL_TEETH = new Path2D('M-1.75 -2.7V.5M0 -3V.5M1.75 -2.7V.5');
 const OUTRIGGER = new Path2D('M-14 5.5q14 5 28 0 M0 4.5V-20 M0 -20Q12.5 -9 11 2H0z M-13 11h10');
 const DAISY = new Path2D('M-4.3 2.6L-11 3.2L-14.3 -0.6L-9.4 -1.8zM-2.6 .4L-8.4 -3.1L-8.8 -8.1L-4.2 -6.2zM0 -.5L-2.6 -6.7L0 -11L2.6 -6.7zM2.6 .4L4.2 -6.2L8.8 -8.1L8.4 -3.1zM4.3 2.6L9.4 -1.8L14.3 -.6L11 3.2zM-3 4a3 3 0 0 1 6 0zM0 4v8');
 const FANPALM = new Path2D('M0 12L19.7 -3.4L13.9 -3.7L13 -9.4L7.5 -7.6L4.5 -12.6L0 -9L-4.5 -12.6L-7.5 -7.6L-13 -9.4L-13.9 -3.7L-19.7 -3.4zM2.5 5.5L7.5 -7.6M0 5L0 -9M-2.5 5.5L-7.5 -7.6M0 12v5');
@@ -113,7 +113,7 @@ function render() {
 
   $('barName').textContent = bar.name;
   $$('.seg[data-name=vibe] button').forEach(b => {
-    if (b.dataset.v === 'mine') { b.innerHTML = t.zone ? `Mine<small>${range(t.zone.floor, t.zone.ceil)}</small>` : 'Mine'; return; }
+    if (b.dataset.v === 'mine') { b.innerHTML = t.zone ? `${range(t.zone.floor, t.zone.ceil)}<small>drinks</small>` : ''; return; }
     const vb = G.band(st.profile, b.dataset.v);
     b.innerHTML = `${bar.vibes[b.dataset.v]}<small>${range(vb.floor, vb.ceil)}</small>`;
   });
@@ -123,7 +123,7 @@ function render() {
 
   $('tonightCard').hidden = live;
   $('tonightChip').hidden = !live;
-  $('tonightChip').textContent = `${t.meal ? 'Ate' : 'No food'} · ${t.zone ? 'My zone' : bar.vibes[t.vibe]}`;
+  $('tonightChip').textContent = `${t.meal ? 'Ate' : 'No food'} · ${t.zone ? `${range(t.zone.floor, t.zone.ceil)} drinks` : bar.vibes[t.vibe]}`;
   $('glassBtn').hidden = !an.active;
   // The bar name shows whole or not at all.
   { const bn = $('barName'); bn.hidden = false; bn.hidden = bn.scrollWidth > bn.clientWidth + 1; }
@@ -339,9 +339,10 @@ LOOKS.noir = {
     for (let x = -h; x < xn; x += 7) { c.beginPath(); c.moveTo(x, plotT); c.lineTo(x + h, plotB); c.stroke(); }
   },
   rider(c, ghost, col) {
-    c.translate(0, -7); c.scale(0.86, 0.86);
-    c.strokeStyle = alpha(col.accent, ghost ? 0.5 : 1); c.fillStyle = ghost ? alpha(col.accent, 0.1) : '#7d1727'; c.lineWidth = ghost ? 1 / 0.86 : 1.1; c.lineJoin = 'round';
-    c.fill(BAT); c.stroke(BAT);
+    c.translate(0, -6); c.lineJoin = 'round'; c.lineCap = 'round';
+    c.strokeStyle = alpha(col.accent, ghost ? 0.5 : 1); c.fillStyle = ghost ? alpha(col.accent, 0.1) : '#7d1727'; c.lineWidth = ghost ? 1 : 1.1;
+    c.fill(SKULL_FACE, 'evenodd'); c.stroke(SKULL_HEAD);
+    if (!ghost) { c.strokeStyle = col.bg; c.lineWidth = 0.8; c.lineCap = 'butt'; c.stroke(SKULL_TEETH); }
   },
 };
 
@@ -689,13 +690,13 @@ function wireChart() {
   const local = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   let px = null, py = null, downX = 0, movedFar = false;
   const frame = () => {
-    if (zoneDrag && py != null) { const y = py; py = null; dragZone(y); return; }
-    if (px == null) return;
-    const x = px; px = null; exploreAt(x); hero(); draw();
+    const x = px, y = py; px = py = null;
+    if (zoneDrag) { if (y != null) dragZone(y); return; }
+    if (x != null) { exploreAt(x); hero(); draw(); }
   };
   cv.addEventListener('pointerdown', e => {
     // A touch can end without its pointerup reaching the canvas, so each one clears what the last left.
-    feelTap = false; zoneDrag = null; dragging = false; pan = null;
+    feelTap = false; zoneDrag = null; dragging = false; pan = null; px = py = null;
     if (place) { if (place.el) place.el.remove(); if (place.btn) place.btn.classList.remove('lifted'); place = null; }
     const { x, y } = local(e);
     if (!geo) return;
