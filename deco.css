@@ -18,7 +18,7 @@ body {
   --pour-bg: #17654a;
   --pour-ink: #f0dfae;
   --pour-shadow: inset 0 0 0 3px #17654a, inset 0 0 0 4px rgba(224,195,130,.55);
-  --pour-font: 'Marcellus', Georgia, serif;
+  --pour-font: 'Ganbei Marcellus', Georgia, serif;
   --pour-size: 13px;
   --pour-track: .3em;
   --emboss-light: rgba(230,255,240,.07);
@@ -27,10 +27,10 @@ body {
   --radius: 2px;
   --radius-lg: 2px;
   --sheet-radius: 4px;
-  --display-font: 'Poiret One', 'Marcellus', sans-serif;
+  --display-font: 'Poiret One', 'Ganbei Marcellus', sans-serif;
   --num-font: 'Ganbei Josefin', sans-serif;
   --body-font: 'Ganbei Josefin', system-ui, sans-serif;
-  --caps-font: 'Marcellus', Georgia, serif;
+  --caps-font: 'Ganbei Marcellus', Georgia, serif;
   --chart-font: 'Ganbei Josefin', sans-serif;
   --mark-font: 'Mark Serif', 'Noto Serif CJK SC', serif;
   --mark-weight: 500;
@@ -62,7 +62,7 @@ body {
 .eyebrow, .stepBody.center .q { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .eyebrow:not(:empty)::before, .eyebrow:not(:empty)::after, .stepBody.center .q::before, .stepBody.center .q::after { content: ''; width: 22px; height: 3px; border-top: 1px solid var(--accent); border-bottom: 1px solid var(--accent); opacity: .55; }
 .stateBig:not(.word) { font-weight: 200; letter-spacing: 0; }
-.stateBig small { font-family: 'Marcellus', serif; letter-spacing: .2em; text-transform: uppercase; margin-left: .35em; }
+.stateBig small { font-family: 'Ganbei Marcellus', serif; letter-spacing: .2em; text-transform: uppercase; margin-left: .35em; }
 .stateBig.word { letter-spacing: .04em; }
 .primary { text-transform: uppercase; }
 .sheet { border-top-color: rgba(207,174,104,.35); }
@@ -71,7 +71,7 @@ body {
 .zoneSummary { color: var(--accent); }
 .stateBig.word, .step h2, .sheet h3, .zoneSummary { -webkit-text-stroke: .35px currentColor; }
 .wheelItem.sel, .tolRow .counter b, .youGrid b { color: var(--accent); }
-.infoItem b, .feelChoices b { font-family: 'Marcellus', serif; font-weight: 400; font-size: 15px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+.infoItem b, .feelChoices b { font-family: 'Ganbei Marcellus', serif; font-weight: 400; font-size: 15px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
 .night b { font-weight: 400; }
 .heroMark { color: var(--accent); }
 .fine, .youGrid small { letter-spacing: .06em; }

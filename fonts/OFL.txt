@@ -8,8 +8,12 @@ Inter (Inter.woff2)
   Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
 Josefin Sans (Josefin.woff2, renamed Ganbei Josefin because it is a subset)
   Copyright 2010 The Josefin Sans Project Authors (https://github.com/ThomasJockin/JosefinSansFont-master), with Reserved Font Name "Josefin Sans".
+Marcellus (Marcellus.woff2, renamed Ganbei Marcellus because it is a subset)
+  Copyright (c) 2012, Brian J. Bonislawsky DBA Astigmatic (AOETI) (astigma@astigmatic.com), with Reserved Font Names "Marcellus"
 Michroma (Michroma.woff2)
   Copyright 2011 The Michroma Project Authors (https://github.com/googlefonts/Michroma-font)
+Poiret One (PoiretOne.woff2)
+  Copyright 2011 The Poiret One Project Authors (https://github.com/alexeiva/poiretone)
 Noto Sans SC (mark-sans.woff2)
   (c) 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
 Noto Serif SC (mark-serif.woff2)

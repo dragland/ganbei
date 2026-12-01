@@ -53,6 +53,7 @@ const whole = n => String(Math.round(n));
 const half = n => { const r = Math.round(n * 2) / 2; return r % 1 ? `${Math.floor(r) || ''}½` : String(r); };
 const std = type => DRINKS[type].g / 14;
 const tally = types => half(types.reduce((s, t) => s + std(t), 0));
+const drinks = r => r === '1' ? '1 drink' : `${r} drinks`;
 const range = (lo, hi, p = st.profile) => { const a = whole(G.drinksDeep(p, lo)), b = whole(G.drinksDeep(p, hi)); return a === b ? a : `${a}–${b}`; };
 
 async function boot() {
@@ -72,11 +73,13 @@ async function boot() {
   refresh();
   setInterval(tick, 1000);
   setInterval(refresh, 20000);
-  G.onSaved(async () => { st = await G.load(); refresh(); });
+  const reload = async () => { st = await G.load(); if (st.prefs.theme !== document.body.dataset.theme) setTheme(st.prefs.theme, false); };
+  G.onSaved(async () => { await reload(); refresh(); });
   document.addEventListener('visibilitychange', async () => {
-    if (!document.hidden) { st = await G.load(); lastNotif = ''; capLast = 0; refresh(); }
+    if (!document.hidden) { await reload(); lastNotif = ''; capLast = 0; refresh(); }
   });
-  window.addEventListener('resize', draw);
+  window.addEventListener('resize', () => { fitName(); draw(); });
+  document.fonts.addEventListener('loadingdone', () => { fitName(); draw(); });
 }
 
 function refresh() {
@@ -106,6 +109,16 @@ function pushNotif(now) {
   G.notify(reg, st, now, an);
 }
 
+// The bar name shows whole or not at all. Measuring forces layout, so it runs only when the inputs could have changed it.
+let fitKey = '';
+function fitName() {
+  const bn = $('barName'), key = [innerWidth, bn.textContent, $('tonightChip').textContent, $('tonightChip').hidden, document.body.dataset.theme, document.fonts.size, document.fonts.status].join('|');
+  if (key === fitKey) return;
+  fitKey = key; bn.hidden = false;
+  const text = document.createRange(); text.selectNodeContents(bn);
+  bn.hidden = text.getBoundingClientRect().width > bn.getBoundingClientRect().width;
+}
+
 function render() {
   const se = st.session, bar = BAR(), t = G.tonight(st);
   const live = !!(se && se.drinks.length);
@@ -113,7 +126,7 @@ function render() {
 
   $('barName').textContent = bar.name;
   $$('.seg[data-name=vibe] button').forEach(b => {
-    if (b.dataset.v === 'mine') { b.innerHTML = t.zone ? `${range(t.zone.floor, t.zone.ceil)}<small>drinks</small>` : ''; return; }
+    if (b.dataset.v === 'mine') { const r = t.zone && range(t.zone.floor, t.zone.ceil); b.innerHTML = r ? `${r}<small>${r === '1' ? 'drink' : 'drinks'}</small>` : ''; return; }
     const vb = G.band(st.profile, b.dataset.v);
     b.innerHTML = `${bar.vibes[b.dataset.v]}<small>${range(vb.floor, vb.ceil)}</small>`;
   });
@@ -123,10 +136,9 @@ function render() {
 
   $('tonightCard').hidden = live;
   $('tonightChip').hidden = !live;
-  $('tonightChip').textContent = `${t.meal ? 'Ate' : 'No food'} · ${t.zone ? `${range(t.zone.floor, t.zone.ceil)} drinks` : bar.vibes[t.vibe]}`;
+  $('tonightChip').textContent = `${t.meal ? 'Ate' : 'No food'} · ${t.zone ? drinks(range(t.zone.floor, t.zone.ceil)) : bar.vibes[t.vibe]}`;
   $('glassBtn').hidden = !an.active;
-  // The bar name shows whole or not at all.
-  { const bn = $('barName'); bn.hidden = false; bn.hidden = bn.scrollWidth > bn.clientWidth + 1; }
+  fitName();
 
   $$('.drinkStrip button').forEach(b => b.classList.toggle('on', b.dataset.type === st.prefs.lastType));
   if (!$('drawer').hidden) fillDrawer();
@@ -247,7 +259,8 @@ function mix(a, b, t) {
 }
 
 // Each bar's hand on the chart. scenery: behind everything; past: texture under the drunk curve, clipped to it,
-// fadeX already fades toward now; rider: the mark at the curve's tip, already translated there; voice: canvas font for the spoken prompt.
+// fadeX already fades toward now; rider: the mark at the curve's tip, already translated there;
+// voice: the canvas font for the chart's words (tally, hold line, rider tag, spoken prompt); voiceDy: the prompt's baseline nudge.
 const LOOKS = {
   tiki: {
     voice: (t, s, col) => `italic ${t} ${cssVar('--display-font')}`, voiceDy: 1,
@@ -295,54 +308,54 @@ const LOOKS = {
       c.stroke(ghost ? ROCKET_HULL : ROCKET);
     },
   },
-};
-LOOKS.deco = {
-  voice: (t, s, col) => `${t.replace(/^\d+/, '400')} ${col.font}`,
-  scenery(c, W, plotT, plotB, Y, b, col) {
-    const k = 2;
-    c.save(); c.translate(W - 74, plotB - 17 * k); c.scale(k, k);
-    c.strokeStyle = alpha(col.accent, 0.14); c.lineWidth = 1 / k; c.lineJoin = 'round'; c.lineCap = 'round';
-    c.stroke(FANPALM); c.restore();
+  deco: {
+    voice: (t, s, col) => `${t.replace(/^\d+/, '400')} ${col.font}`,
+    scenery(c, W, plotT, plotB, Y, b, col) {
+      const k = 2;
+      c.save(); c.translate(W - 74, plotB - 17 * k); c.scale(k, k);
+      c.strokeStyle = alpha(col.accent, 0.14); c.lineWidth = 1 / k; c.lineJoin = 'round'; c.lineCap = 'round';
+      c.stroke(FANPALM); c.restore();
+    },
+    past(c, xn, plotT, plotB, fadeX, col) {
+      fadeX.addColorStop(0, alpha(col.zone, 0.22)); fadeX.addColorStop(1, alpha(col.zone, 0));
+      c.strokeStyle = fadeX; c.lineWidth = 0.75;
+      for (let x = 4.5; x < xn; x += 9) { c.beginPath(); c.moveTo(x, plotT); c.lineTo(x, plotB); c.stroke(); }
+    },
+    rider(c, ghost, col) {
+      c.strokeStyle = alpha(col.accent, ghost ? 0.5 : 1); c.lineWidth = ghost ? 1 : 1.3; c.lineJoin = 'round'; c.lineCap = 'round';
+      c.translate(0, -9); if (!ghost) { c.fillStyle = col.bg; c.fill(DAISY); } c.stroke(DAISY);
+    },
   },
-  past(c, xn, plotT, plotB, fadeX, col) {
-    fadeX.addColorStop(0, alpha(col.zone, 0.22)); fadeX.addColorStop(1, alpha(col.zone, 0));
-    c.strokeStyle = fadeX; c.lineWidth = 0.75;
-    for (let x = 4.5; x < xn; x += 9) { c.beginPath(); c.moveTo(x, plotT); c.lineTo(x, plotB); c.stroke(); }
-  },
-  rider(c, ghost, col) {
-    c.strokeStyle = alpha(col.accent, ghost ? 0.5 : 1); c.lineWidth = ghost ? 1 : 1.3; c.lineJoin = 'round'; c.lineCap = 'round';
-    c.translate(0, -9); if (!ghost) { c.fillStyle = col.bg; c.fill(DAISY); } c.stroke(DAISY);
-  },
-};
-LOOKS.noir = {
-  voice: (t, s, col) => `italic ${t} ${cssVar('--display-font')}`, voiceDy: 1,
-  scenery(c, W, plotT, plotB, Y, b, col) {
-    const cx = W - 82, top = plotB - 46;
-    c.save(); c.beginPath(); c.rect(0, 0, W, plotB); c.clip();
-    const glow = c.createRadialGradient(cx, top - 8, 0, cx, top - 8, 150);
-    glow.addColorStop(0, 'rgba(236,178,120,.16)'); glow.addColorStop(0.35, 'rgba(200,110,80,.06)'); glow.addColorStop(1, 'rgba(200,110,80,0)');
-    c.fillStyle = glow; c.fillRect(0, 0, W, plotB);
-    c.strokeStyle = alpha(col.ink, 0.22); c.fillStyle = 'rgba(236,178,120,.5)'; c.lineWidth = 1; c.lineJoin = 'round'; c.lineCap = 'round';
-    [[cx, top], [cx + 17, top + 18]].forEach(([x, y]) => {
-      c.beginPath(); c.moveTo(x - 3.5, plotB); c.lineTo(x - 3.5, y); c.lineTo(x + 3.5, y); c.lineTo(x + 3.5, plotB);
-      c.moveTo(x, y); c.lineTo(x, y - 3); c.stroke();
-      c.beginPath(); c.moveTo(x, y - 13); c.bezierCurveTo(x + 4.5, y - 7, x + 2.6, y - 3.2, x, y - 3.2); c.bezierCurveTo(x - 2.6, y - 3.2, x - 4.5, y - 7, x, y - 13);
-      c.fill();
-    });
-    c.restore();
-  },
-  past(c, xn, plotT, plotB, fadeX, col) {
-    fadeX.addColorStop(0, 'rgba(150,30,50,.2)'); fadeX.addColorStop(1, 'rgba(150,30,50,0)');
-    c.fillStyle = fadeX; c.fillRect(0, plotT, xn, plotB - plotT);
-    const ln = c.createLinearGradient(xn - 36, 0, xn, 0); ln.addColorStop(0, alpha(col.accent, 0.3)); ln.addColorStop(1, alpha(col.accent, 0));
-    c.strokeStyle = ln; c.lineWidth = 0.75; const h = plotB - plotT;
-    for (let x = -h; x < xn; x += 7) { c.beginPath(); c.moveTo(x, plotT); c.lineTo(x + h, plotB); c.stroke(); }
-  },
-  rider(c, ghost, col) {
-    c.translate(0, -6); c.lineJoin = 'round'; c.lineCap = 'round';
-    c.strokeStyle = alpha(col.accent, ghost ? 0.5 : 1); c.fillStyle = ghost ? alpha(col.accent, 0.1) : '#7d1727'; c.lineWidth = ghost ? 1 : 1.1;
-    c.fill(SKULL_FACE, 'evenodd'); c.stroke(SKULL_HEAD);
-    if (!ghost) { c.strokeStyle = col.bg; c.lineWidth = 0.8; c.lineCap = 'butt'; c.stroke(SKULL_TEETH); }
+  noir: {
+    voice: (t, s, col) => `italic ${t} ${cssVar('--display-font')}`, voiceDy: 1,
+    scenery(c, W, plotT, plotB, Y, b, col) {
+      const cx = W - 82, top = plotB - 46;
+      c.save(); c.beginPath(); c.rect(0, 0, W, plotB); c.clip();
+      const glow = c.createRadialGradient(cx, top - 8, 0, cx, top - 8, 150);
+      glow.addColorStop(0, 'rgba(236,178,120,.16)'); glow.addColorStop(0.35, 'rgba(200,110,80,.06)'); glow.addColorStop(1, 'rgba(200,110,80,0)');
+      c.fillStyle = glow; c.fillRect(0, 0, W, plotB);
+      c.strokeStyle = alpha(col.ink, 0.22); c.fillStyle = 'rgba(236,178,120,.5)'; c.lineWidth = 1; c.lineJoin = 'round'; c.lineCap = 'round';
+      [[cx, top], [cx + 17, top + 18]].forEach(([x, y]) => {
+        c.beginPath(); c.moveTo(x - 3.5, plotB); c.lineTo(x - 3.5, y); c.lineTo(x + 3.5, y); c.lineTo(x + 3.5, plotB);
+        c.moveTo(x, y); c.lineTo(x, y - 3); c.stroke();
+        c.beginPath(); c.moveTo(x, y - 13); c.bezierCurveTo(x + 4.5, y - 7, x + 2.6, y - 3.2, x, y - 3.2); c.bezierCurveTo(x - 2.6, y - 3.2, x - 4.5, y - 7, x, y - 13);
+        c.fill();
+      });
+      c.restore();
+    },
+    past(c, xn, plotT, plotB, fadeX, col) {
+      fadeX.addColorStop(0, 'rgba(150,30,50,.2)'); fadeX.addColorStop(1, 'rgba(150,30,50,0)');
+      c.fillStyle = fadeX; c.fillRect(0, plotT, xn, plotB - plotT);
+      const ln = c.createLinearGradient(xn - 36, 0, xn, 0); ln.addColorStop(0, alpha(col.accent, 0.3)); ln.addColorStop(1, alpha(col.accent, 0));
+      c.strokeStyle = ln; c.lineWidth = 0.75; const h = plotB - plotT;
+      for (let x = -h; x < xn; x += 7) { c.beginPath(); c.moveTo(x, plotT); c.lineTo(x + h, plotB); c.stroke(); }
+    },
+    rider(c, ghost, col) {
+      c.translate(0, -6); c.lineJoin = 'round'; c.lineCap = 'round';
+      c.strokeStyle = alpha(col.accent, ghost ? 0.5 : 1); c.fillStyle = ghost ? alpha(col.accent, 0.1) : '#7d1727'; c.lineWidth = ghost ? 1 : 1.1;
+      c.fill(SKULL_FACE, 'evenodd'); c.stroke(SKULL_HEAD);
+      if (!ghost) { c.strokeStyle = col.bg; c.lineWidth = 0.8; c.lineCap = 'butt'; c.stroke(SKULL_TEETH); }
+    },
   },
 };
 
@@ -528,7 +541,8 @@ function draw() {
   }
   const xr = X(now), yr = Y(an.med);
   geo.rider = { x: xr, y: yr - 8 };
-  if (feelDue() && !place && !explore && !zoneDrag) {
+  const ring = feelDue() && !place && !explore && !zoneDrag;
+  if (ring) {
     const pulse = 0.25 + 0.2 * Math.sin(Date.now() / 450);
     c.strokeStyle = alpha(col.accent, pulse); c.lineWidth = 1.5;
     c.beginPath(); c.arc(xr, yr - 8, 22, 0, Math.PI * 2); c.stroke();
@@ -540,10 +554,12 @@ function draw() {
     const tag = `${an.feel} · ${G.bac(an.med)}`;
     c.font = col.voice('600 15px', '500 12px');
     const gx = gAt && gAt > now + G.SOON ? X(gAt) : -1e9;
-    const w = c.measureText(tag).width, left = xr + w + 30 > W - 58 || (gx > xr && gx - xr < w + 40);
-    const gap = feelDue() && !place && !explore && !zoneDrag ? 28 : 16;
-    const tx0 = left ? xr - gap - w - 12 : xr + gap;
-    let ty = Math.max(plotT + 10, yr - 14);
+    const w = c.measureText(tag).width, gap = ring ? 28 : 16;
+    let tx0 = xr + gap, ty = Math.max(plotT + 10, yr - 14);
+    if (xr + gap + w + 14 > W - 58 || (gx > xr && gx - xr < w + 40)) {
+      tx0 = xr - gap - w - 12;
+      if (tx0 < 6) { tx0 = Math.max(6, Math.min(xr - w / 2, W - 64 - w)); ty = yr + 34; }
+    }
     if (tx0 - 4 < labelBox.x1 && tx0 + w + 16 > labelBox.x0 && ty - 11 < labelBox.y1 && ty + 5 > labelBox.y0) ty = yr + 26;
     const paper = ty - 4 > Y(b.ceil) && ty - 4 < Y(b.floor) ? col.zoneBg : col.bg;
     c.textAlign = 'left'; c.lineJoin = 'round'; c.strokeStyle = paper; c.lineWidth = 4; c.strokeText(tag, tx0, ty);
@@ -798,15 +814,17 @@ function openDrinkSheet(d) {
 function setTheme(t, save = true) {
   t = THEMES.includes(t) ? t : 'tiki';
   st.prefs.theme = t;
-  $('themeCss').href = t + '.css';
+  const css = $('themeCss'), href = t + '.css';
   try { localStorage.setItem('ganbei-theme', t); } catch (e) {}
   document.body.dataset.theme = t;
   $$('.barCard, .miniBar').forEach(b => b.classList.toggle('on', b.dataset.theme === t));
   if (save) persist();
-  setTimeout(() => {
+  const settle = () => {
     document.querySelector('meta[name=theme-color]').content = cssVar('--bg-solid') || '#1a110c';
-    if (an) { render(); draw(); }
-  }, 80);
+    fitKey = ''; if (an) { render(); draw(); }
+  };
+  if (css.getAttribute('href') === href) return settle();
+  css.onload = css.onerror = settle; css.href = href;
 }
 
 function markSeg(seg, v) {

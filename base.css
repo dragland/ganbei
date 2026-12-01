@@ -42,14 +42,14 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; 
 body[data-state=go] .stateBig { color: var(--accent); }
 
 .tonightCard { display: flex; flex-direction: column; gap: 8px; flex: none; padding-top: 4px; }
-.q { font-family: var(--caps-font); font-size: var(--caps-size, 10.5px); letter-spacing: var(--caps-track, .2em); text-transform: uppercase; color: var(--muted); margin-top: 8px; }
+.q { font-family: var(--caps-font); font-size: var(--caps-size, 10.5px); letter-spacing: var(--caps-track, .2em); text-transform: uppercase; color: var(--muted); margin-top: 8px; line-height: 14px; }
 .seg { display: flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-.seg button { flex: 1; min-height: 44px; padding: 13px 4px; font-family: var(--control-font, var(--body-font)); font-size: var(--control-size, 14px); color: var(--muted); transition: background .15s, color .15s, box-shadow .15s; }
+.seg button { flex: 1; min-height: 44px; padding: 13px 4px; font-family: var(--control-font, var(--body-font)); font-size: var(--control-size, 14px); line-height: 18px; color: var(--muted); transition: background .15s, color .15s, box-shadow .15s; }
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button.on { background: var(--sel-bg); color: var(--sel-ink); box-shadow: var(--sel-shadow, none); }
 .seg button.on:first-child { border-radius: calc(var(--radius) - 1px) 0 0 calc(var(--radius) - 1px); }
 .seg button.on:last-child, .seg button.on:has(+ [hidden]:last-child) { border-radius: 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0; }
-.seg[data-name=vibe] button small { display: block; margin-top: 2px; font-size: 11px; opacity: .85; letter-spacing: .04em; }
+.seg[data-name=vibe] button small { display: block; margin-top: 2px; font-size: 11px; line-height: 14px; opacity: .85; letter-spacing: .04em; }
 .seg.wide { width: 100%; }
 
 .chartWrap { position: relative; flex: 1; min-height: 230px; margin: 6px 0 4px; }
@@ -203,9 +203,9 @@ body[data-state=placing] .stateBig { color: var(--ink); text-shadow: none; }
   background: var(--sheet-bg); border-right: 1px solid var(--line); padding: calc(18px + env(safe-area-inset-top)) 20px calc(30px + env(safe-area-inset-bottom));
   display: flex; flex-direction: column; gap: 8px; transform: translateX(-100%); transition: transform .26s cubic-bezier(.2,.8,.2,1); }
 .drawer.open { transform: none; }
-.drawerHead { padding-bottom: 6px; }
+.drawerHead { height: 34px; display: flex; align-items: center; }
 .drawer .q { margin-top: 16px; }
-.rowBtn { padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); font-family: var(--control-font, var(--body-font)); font-size: var(--control-size, 14px); color: var(--ink); text-align: center; }
+.rowBtn { padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); font-family: var(--control-font, var(--body-font)); font-size: var(--control-size, 14px); line-height: 18px; color: var(--ink); text-align: center; }
 .rowBtn:disabled { color: var(--muted); opacity: .6; }
 .rowBtn.danger { color: var(--ceil); }
 .history { display: flex; flex-direction: column; }
