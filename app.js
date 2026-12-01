@@ -16,8 +16,8 @@ const GLYPH = {
 };
 const svg = d => `<svg class="glyph" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
 const P2D = {}; for (const k in GLYPH) P2D[k] = new Path2D(GLYPH[k]);
-const ROCKET = new Path2D('M0 -17c4.5 3.6 6.4 9.6 5.4 16.5H-5.4C-6.4 -7.4 -4.5 -13.4 0 -17z M-5 -4l-4.5 6.5H-5 M5 -4l4.5 6.5H5 M0 -10.8a2.3 2.3 0 1 0 .01 0z');
 const ROCKET_HULL = new Path2D('M0 -17c4.5 3.6 6.4 9.6 5.4 16.5H-5.4C-6.4 -7.4 -4.5 -13.4 0 -17z M-5 -4l-4.5 6.5H-5 M5 -4l4.5 6.5H5');
+const ROCKET = new Path2D(ROCKET_HULL); ROCKET.addPath(new Path2D('M0 -10.8a2.3 2.3 0 1 0 .01 0z'));
 const BAT = new Path2D('M0 -2.4L1.8 -6.2L3.1 -2.2Q7 -4 9.5 -11.5Q16.5 -11 21 -4.5Q17 -4.5 15 1Q11.5 -1.4 9 3Q5.6 1.4 2.4 4.6L0 8L-2.4 4.6Q-5.6 1.4 -9 3Q-11.5 -1.4 -15 1Q-17 -4.5 -21 -4.5Q-16.5 -11 -9.5 -11.5Q-7 -4 -3.1 -2.2L-1.8 -6.2z');
 const OUTRIGGER = new Path2D('M-14 5.5q14 5 28 0 M0 4.5V-20 M0 -20Q12.5 -9 11 2H0z M-13 11h10');
 const DAISY = new Path2D('M-4.3 2.6L-11 3.2L-14.3 -0.6L-9.4 -1.8zM-2.6 .4L-8.4 -3.1L-8.8 -8.1L-4.2 -6.2zM0 -.5L-2.6 -6.7L0 -11L2.6 -6.7zM2.6 .4L4.2 -6.2L8.8 -8.1L8.4 -3.1zM4.3 2.6L9.4 -1.8L14.3 -.6L11 3.2zM-3 4a3 3 0 0 1 6 0zM0 4v8');
@@ -125,6 +125,7 @@ function render() {
   $('tonightChip').hidden = !live;
   $('tonightChip').textContent = `${t.meal ? 'Ate' : 'No food'} · ${t.zone ? 'My zone' : bar.vibes[t.vibe]}`;
   $('glassBtn').hidden = !an.active;
+  // The bar name shows whole or not at all.
   { const bn = $('barName'); bn.hidden = false; bn.hidden = bn.scrollWidth > bn.clientWidth + 1; }
 
   $$('.drinkStrip button').forEach(b => b.classList.toggle('on', b.dataset.type === st.prefs.lastType));
@@ -236,19 +237,15 @@ function ask(text = CAP.text, still = feelDue) {
 }
 
 function cssVar(n) { return getComputedStyle(document.body).getPropertyValue(n).trim(); }
-function alpha(c, a) {
-  if (!c.startsWith('#')) return c;
-  const h = c.length === 4 ? c.slice(1).split('').map(x => x + x).join('') : c.slice(1);
-  const n = parseInt(h, 16);
-  return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`;
-}
-
+function rgb(c) { const n = parseInt(c.length === 4 ? c.slice(1).replace(/./g, '$&$&') : c.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function alpha(c, a) { return c.startsWith('#') ? `rgba(${rgb(c)},${a})` : c; }
+// a tinted toward b by t, opaque: the paper under a wash, for halos that must not show through.
 function mix(a, b, t) {
   if (!a.startsWith('#') || !b.startsWith('#')) return a;
-  const p = h => { const n = parseInt(h.length === 4 ? h.slice(1).replace(/./g, '$&$&') : h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
-  const x = p(a), y = p(b);
-  return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * t)).join(',')})`;
+  const y = rgb(b);
+  return `rgb(${rgb(a).map((v, i) => Math.round(v + (y[i] - v) * t))})`;
 }
+
 // Each bar's hand on the chart. scenery: behind everything; past: texture under the drunk curve, clipped to it,
 // fadeX already fades toward now; rider: the mark at the curve's tip, already translated there; voice: canvas font for the spoken prompt.
 const LOOKS = {

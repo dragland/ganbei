@@ -6,19 +6,18 @@ body {
   --line: #2c1b1d;
   --chip-line: #47292d;
   --accent: #c43447;
-  --zone: #d9bd94;
+  --zone: #e8b46c;
   --band: #c9a9a0;
-  --ceil: #d1364c;
+  --ceil: #ec6f3a;
   --sheet-bg: #130b0d;
-  --sel-bg: #1d0e12;
+  --sel-bg: #26101a;
   --sel-ink: #eadccb;
-  --sel-shadow: inset 0 -1px 0 #c43447;
+  --sel-shadow: inset 0 -2px 0 #c43447;
   --sel-line: rgba(196,52,71,.6);
-  --pour-bg: linear-gradient(180deg, #7d1727, #5f0f1c);
+  --pour-bg: #6c1321;
   --pour-ink: #f1e4d3;
-  --pour-shadow: inset 0 0 0 3px #6c1321, inset 0 0 0 4px rgba(234,220,203,.26), 0 8px 22px rgba(0,0,0,.4);
-  --pour-text-shadow: 0 -1px 0 rgba(0,0,0,.45);
-  --pour-radius: 2px;
+  --pour-shadow: inset 0 0 0 3px #6c1321, inset 0 0 0 4px rgba(234,220,203,.26);
+  --pour-text-shadow: 0 -1px 0 rgba(0,0,0,.35);
   --pour-font: 'Bodoni Moda', Georgia, serif;
   --pour-size: 21px;
   --emboss-light: rgba(255,225,200,.07);
@@ -26,6 +25,7 @@ body {
   --grain: .08;
   --radius: 2px;
   --radius-lg: 2px;
+  --sheet-radius: 4px;
   --display-font: 'Bodoni Moda', Georgia, serif;
   --num-font: 'Bodoni Moda', Georgia, serif;
   --body-font: 'Bodoni Moda', Georgia, serif;
@@ -42,7 +42,7 @@ body {
   --caps-size: 10.5px;
   --caps-track: .3em;
   --big-size: 66px;
-  --word-size: 54px;
+  --word-size: 48px;
   --sub-size: 15px;
   --sub-lg: 16px;
   --control-size: 14px;
@@ -60,17 +60,20 @@ body {
   --medal-radius: 50%; --medal-line: #c43447; --medal-ink: #eadccb;
   --medal-shadow: inset 0 0 0 3px #130b0d, inset 0 0 0 4px rgba(196,52,71,.45), 0 6px 16px rgba(0,0,0,.5);
   --card-solid: #110a0b;
+  font-variation-settings: 'opsz' 7;
 }
 .mark::after { content: ''; display: inline-block; width: 5px; height: 5px; background: #c43447; transform: rotate(45deg); margin-left: 10px; vertical-align: middle; position: relative; top: -1px; }
-.barName { font-size: 10px; letter-spacing: .26em; }
-.stateBig { font-weight: 400; }
+.drawerHead .mark::after { display: none; }
+.barName { font-size: 9.5px; letter-spacing: .16em; }
+.stateBig { font-weight: 400; font-variation-settings: 'opsz' 22; }
 .stateBig small { font-style: italic; letter-spacing: 0; margin-left: .16em; }
-.stateBig.word { font-style: italic; }
+.stateBig.word { font-style: italic; font-weight: 500; font-variation-settings: 'opsz' 18; }
+body[data-state=go] .stateBig { color: #dc4a5e; }
 .stateSub, .sub { font-style: italic; }
 .primary { font-style: italic; font-weight: 500; letter-spacing: .01em; }
 .sheet h3 { font-style: italic; font-weight: 500; font-size: 24px; }
 .step h2 { font-style: italic; }
-.zoneSummary { font-style: italic; color: var(--zone); }
+.zoneSummary { font-style: italic; }
 .seg button { letter-spacing: .02em; }
 .wheelItem.sel { color: var(--ink); }
 .counter b, .youGrid b { font-weight: 400; }
@@ -82,18 +85,7 @@ body {
 .drinkStrip button span { font-style: italic; }
 .heroMark { color: var(--ink); }
 .heroMark::after { content: ''; display: block; width: 6px; height: 6px; margin: 26px auto 0; background: #c43447; transform: rotate(45deg); }
-body { font-variation-settings: 'opsz' 7; }
-.stateBig, .step h2, .sheet h3, .primary, .zoneSummary, .counter b, .youGrid b, .wheelItem, .tonightChip, .ghostbtn.info { font-variation-settings: normal; }
-.stateBig.word { font-variation-settings: 'opsz' 28; }
+.counter b, .youGrid b, .wheelItem, .tonightChip, .ghostbtn.info { font-variation-settings: normal; }
 .step h2, .sheet h3, .primary, .zoneSummary { font-variation-settings: 'opsz' 16; }
-
-body { --zone: #e8b46c; --ceil: #ec6f3a; --sheet-radius: 4px; --word-size: 48px;
-  --sel-bg: #26101a; --sel-shadow: inset 0 -2px 0 #c43447;
-  --pour-bg: #6c1321; --pour-shadow: inset 0 0 0 3px #6c1321, inset 0 0 0 4px rgba(234,220,203,.26); --pour-text-shadow: 0 -1px 0 rgba(0,0,0,.35); }
-.stateBig { font-variation-settings: 'opsz' 22; }
-.stateBig.word { font-variation-settings: 'opsz' 18; font-weight: 500; }
-body[data-state=go] .stateBig { color: #dc4a5e; }
-.barName { font-size: 9.5px; letter-spacing: .16em; }
 .counter button, .stepRow button { font-variation-settings: 'opsz' 6; font-weight: 600; }
-.drawerHead .mark::after { display: none; }
-.zoneSummary { color: var(--ink); }
+
