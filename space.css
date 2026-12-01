@@ -71,3 +71,13 @@ body { --medal-line: #e9e5dc; --medal-ink: #e9e5dc; --medal-shadow: 0 6px 16px r
 body { --card-solid: #0c0d0f; }
 .feelChoices b { font-family: 'Inter', sans-serif; font-weight: 600; font-size: 16px; }
 .stateBig.word { white-space: normal; line-height: 1.25; }
+
+body { --bg-solid: #0c0c0e; --card-solid: #0c0c0e; --bg: radial-gradient(120% 50% at 50% -10%, rgba(207,214,220,.045), transparent 60%);
+  --sheet-bg: #121316; --grain: .08; --emboss-light: rgba(255,255,255,.10); --radius: 6px; --radius-lg: 6px; --sheet-radius: 12px;
+  --zone: #8fa9c4; --ceil: #f2a53a; --sel-shadow: none; --strip-size: 10.5px; --strip-track: .08em;
+  --pour-bg: #d9d4c8; --pour-ink: #0c0c0e; --pour-shadow: inset 0 0 0 3px #d9d4c8, inset 0 0 0 4px rgba(12,12,14,.30); }
+.mark::before { box-shadow: none; }
+.sheet h3 { font-family: 'Michroma', sans-serif; font-weight: 400; font-size: 12.5px; letter-spacing: .2em; text-transform: uppercase; }
+.feelChoices b { font-family: 'Michroma', sans-serif; font-weight: 400; font-size: 11.5px; letter-spacing: .16em; text-transform: uppercase; }
+.stateBig.word { padding-left: .14em; }
+body[data-state=go] .stateBig.word { font-size: 44px; letter-spacing: .2em; padding-left: .2em; line-height: 1.08; }

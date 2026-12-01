@@ -68,7 +68,6 @@ body {
 .stateBig.word { font-style: italic; }
 .stateSub, .sub { font-style: italic; }
 .primary { font-style: italic; font-weight: 500; letter-spacing: .01em; }
-.sheet { border-radius: 10px 10px 0 0; }
 .sheet h3 { font-style: italic; font-weight: 500; font-size: 24px; }
 .step h2 { font-style: italic; }
 .zoneSummary { font-style: italic; color: var(--zone); }
@@ -87,3 +86,14 @@ body { font-variation-settings: 'opsz' 7; }
 .stateBig, .step h2, .sheet h3, .primary, .zoneSummary, .counter b, .youGrid b, .wheelItem, .tonightChip, .ghostbtn.info { font-variation-settings: normal; }
 .stateBig.word { font-variation-settings: 'opsz' 28; }
 .step h2, .sheet h3, .primary, .zoneSummary { font-variation-settings: 'opsz' 16; }
+
+body { --zone: #e8b46c; --ceil: #ec6f3a; --sheet-radius: 4px; --word-size: 48px;
+  --sel-bg: #26101a; --sel-shadow: inset 0 -2px 0 #c43447;
+  --pour-bg: #6c1321; --pour-shadow: inset 0 0 0 3px #6c1321, inset 0 0 0 4px rgba(234,220,203,.26); --pour-text-shadow: 0 -1px 0 rgba(0,0,0,.35); }
+.stateBig { font-variation-settings: 'opsz' 22; }
+.stateBig.word { font-variation-settings: 'opsz' 18; font-weight: 500; }
+body[data-state=go] .stateBig { color: #dc4a5e; }
+.barName { font-size: 9.5px; letter-spacing: .16em; }
+.counter button, .stepRow button { font-variation-settings: 'opsz' 6; font-weight: 600; }
+.drawerHead .mark::after { display: none; }
+.zoneSummary { color: var(--ink); }

@@ -74,7 +74,6 @@ body {
 .ciSummary { font-style: italic; font-size: 20px; }
 
 .heroMark { text-shadow: 0 1px 0 rgba(255,230,190,.1), 0 -1px 0 rgba(0,0,0,.7); }
-.sheet { border-radius: 12px 12px 0 0; }
 .fine, .youGrid small { font-family: 'Ganbei Josefin', sans-serif; font-size: 10.5px; letter-spacing: .08em; }
 body { --medal-radius: 50%; --medal-line: #e3a548; --medal-ink: #e3a548; --medal-shadow: inset 0 0 0 3px #22160f, inset 0 0 0 4px rgba(227,165,72,.4), 0 6px 16px rgba(0,0,0,.45); }
 .heroMark { color: var(--ink); }
@@ -82,3 +81,9 @@ body { --card-solid: #1e140e; }
 .feelChoices b { font-style: italic; font-weight: 600; font-size: 21px; }
 .night b { font-family: 'Cormorant Garamond', serif; font-size: 17px; font-weight: 600; }
 .drinkStrip button span { font-size: 12px; }
+
+body { --zone: #48bfc2; --band: #c9a878; --muted: #b39a7c; --sheet-radius: 10px;
+  --pour-bg: #dba24c; --pour-shadow: inset 0 0 0 3px #dba24c, inset 0 0 0 4px rgba(36,21,12,.28); --pour-text-shadow: none; }
+.stateSub, .sub, .infoItem p, .feelChoices small { font-weight: 500; }
+.feelChoices small { font-size: 15px; }
+.fine, .youGrid small { font-size: 11.5px; letter-spacing: .04em; }

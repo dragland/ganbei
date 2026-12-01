@@ -66,7 +66,7 @@ body {
 .stateBig small { font-family: 'Marcellus', serif; font-size: .26em; letter-spacing: .2em; text-transform: uppercase; margin-left: .35em; }
 .stateBig.word { letter-spacing: .04em; }
 .primary { text-transform: uppercase; }
-.sheet { border-radius: 4px 4px 0 0; border-top-color: rgba(207,174,104,.35); }
+.sheet { border-top-color: rgba(207,174,104,.35); }
 .sheet h3 { font-size: 26px; letter-spacing: .04em; }
 .step h2 { letter-spacing: .03em; }
 .zoneSummary { color: var(--accent); }
@@ -79,3 +79,12 @@ body {
 .wheelItem, .youGrid b, .counter b, .stepRow b { font-family: 'Ganbei Josefin', sans-serif; font-weight: 300; }
 .tolRow b, .choices button { font-weight: 400; }
 .tolRow .counter b { font-weight: 300; }
+
+body { --zone: #46c887; --sheet-radius: 4px; --num-font: 'Ganbei Josefin', sans-serif;
+  --pour-bg: #17654a; --pour-ink: #f0dfae; --pour-shadow: inset 0 0 0 3px #17654a, inset 0 0 0 4px rgba(224,195,130,.55); --pour-text-shadow: none; }
+.stateBig:not(.word) { font-weight: 200; letter-spacing: 0; }
+.stateBig.word, .step h2, .sheet h3, .zoneSummary { -webkit-text-stroke: .35px currentColor; }
+.infoItem b, .feelChoices b { font-family: 'Marcellus', serif; font-size: 15px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+.choices button, .tolRow b { font-weight: 300; }
+.stepBody.center .q { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.stepBody.center .q::before, .stepBody.center .q::after { content: ''; width: 22px; height: 3px; border-top: 1px solid var(--accent); border-bottom: 1px solid var(--accent); opacity: .55; }

@@ -16,19 +16,21 @@ const GLYPH = {
 };
 const svg = d => `<svg class="glyph" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
 const P2D = {}; for (const k in GLYPH) P2D[k] = new Path2D(GLYPH[k]);
-const ROCKET = new Path2D('M0 -17c4.5 3.6 6.4 9.6 5.4 16.5H-5.4C-6.4 -7.4 -4.5 -13.4 0 -17z M-5 -4l-4.5 6.5H-5 M5 -4l4.5 6.5H5 M0 -10.8a2.3 2.3 0 1 0 .01 0z M-2.6 2.5l2.6 4.5 2.6-4.5');
+const ROCKET = new Path2D('M0 -17c4.5 3.6 6.4 9.6 5.4 16.5H-5.4C-6.4 -7.4 -4.5 -13.4 0 -17z M-5 -4l-4.5 6.5H-5 M5 -4l4.5 6.5H5 M0 -10.8a2.3 2.3 0 1 0 .01 0z');
+const ROCKET_HULL = new Path2D('M0 -17c4.5 3.6 6.4 9.6 5.4 16.5H-5.4C-6.4 -7.4 -4.5 -13.4 0 -17z M-5 -4l-4.5 6.5H-5 M5 -4l4.5 6.5H5');
 const BAT = new Path2D('M0 -2.4L1.8 -6.2L3.1 -2.2Q7 -4 9.5 -11.5Q16.5 -11 21 -4.5Q17 -4.5 15 1Q11.5 -1.4 9 3Q5.6 1.4 2.4 4.6L0 8L-2.4 4.6Q-5.6 1.4 -9 3Q-11.5 -1.4 -15 1Q-17 -4.5 -21 -4.5Q-16.5 -11 -9.5 -11.5Q-7 -4 -3.1 -2.2L-1.8 -6.2z');
-const OUTRIGGER = new Path2D('M-15 5.5q15 5.5 30 0 M-1.5 4V-19 M-1.5 -19Q12 -8 11 2.5H-1.5z M-12 11.5h11 M-8 6.2v5.3');
+const OUTRIGGER = new Path2D('M-14 5.5q14 5 28 0 M0 4.5V-20 M0 -20Q12.5 -9 11 2H0z M-13 11h10');
+const DAISY = new Path2D('M-4.3 2.6L-11 3.2L-14.3 -0.6L-9.4 -1.8zM-2.6 .4L-8.4 -3.1L-8.8 -8.1L-4.2 -6.2zM0 -.5L-2.6 -6.7L0 -11L2.6 -6.7zM2.6 .4L4.2 -6.2L8.8 -8.1L8.4 -3.1zM4.3 2.6L9.4 -1.8L14.3 -.6L11 3.2zM-3 4a3 3 0 0 1 6 0zM0 4v8');
 const FANPALM = new Path2D('M0 12L19.7 -3.4L13.9 -3.7L13 -9.4L7.5 -7.6L4.5 -12.6L0 -9L-4.5 -12.6L-7.5 -7.6L-13 -9.4L-13.9 -3.7L-19.7 -3.4zM2.5 5.5L7.5 -7.6M0 5L0 -9M-2.5 5.5L-7.5 -7.6M0 12v5');
 
 const BARS = {
   tiki: { name: 'Night Orchid', go: 'Ganbei!', done: 'Ashore', coast: 'Drift', zone: 'the zone',
     vibes: { chill: 'Calm seas', buzzed: 'Trade winds', send: 'Full sail' } },
-  space: { name: 'Saturn Lounge', pre: 'T−', go: 'Go', done: 'Landed', coast: 'Coast', zone: 'ZONE',
+  space: { name: 'Saturn Lounge', pre: 'T−', go: 'Go', done: 'Landed', coast: 'Coast', zone: 'zone',
     vibes: { chill: 'Low orbit', buzzed: 'Transit', send: 'Full burn' } },
   deco: { name: 'Emerald Daisy', go: 'Chin-chin', done: 'Goodnight', coast: 'Interlude', zone: 'the zone',
     vibes: { chill: 'Waltz', buzzed: 'Foxtrot', send: 'Charleston' } },
-  noir: { name: 'Café L’Inferno', go: 'Encore', done: 'Daybreak', coast: 'Linger', zone: 'the glow',
+  noir: { name: 'Café L’Inferno', go: 'Encore', done: 'Daybreak', coast: 'Linger', zone: 'the zone',
     vibes: { chill: 'Nightcap', buzzed: 'After dark', send: 'Till dawn' } },
 };
 const THEMES = Object.keys(BARS);
@@ -123,6 +125,7 @@ function render() {
   $('tonightChip').hidden = !live;
   $('tonightChip').textContent = `${t.meal ? 'Ate' : 'No food'} · ${t.zone ? 'My zone' : bar.vibes[t.vibe]}`;
   $('glassBtn').hidden = !an.active;
+  { const bn = $('barName'); bn.hidden = false; bn.hidden = bn.scrollWidth > bn.clientWidth + 1; }
 
   $$('.drinkStrip button').forEach(b => b.classList.toggle('on', b.dataset.type === st.prefs.lastType));
   if (!$('drawer').hidden) fillDrawer();
@@ -240,112 +243,107 @@ function alpha(c, a) {
   return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`;
 }
 
+function mix(a, b, t) {
+  if (!a.startsWith('#') || !b.startsWith('#')) return a;
+  const p = h => { const n = parseInt(h.length === 4 ? h.slice(1).replace(/./g, '$&$&') : h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+  const x = p(a), y = p(b);
+  return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * t)).join(',')})`;
+}
 // Each bar's hand on the chart. scenery: behind everything; past: texture under the drunk curve, clipped to it,
 // fadeX already fades toward now; rider: the mark at the curve's tip, already translated there; voice: canvas font for the spoken prompt.
 const LOOKS = {
   tiki: {
     voice: (t, s, col) => `italic ${t} ${cssVar('--display-font')}`, voiceDy: 1,
     scenery(c, W, plotT, plotB, Y, b, col) {
-      const r = 40, cx = W - 74, cy = plotB;
+      const r = 34, cx = W - 74, cy = plotB;
       c.save(); c.beginPath(); c.rect(0, 0, W, plotB); c.clip();
-      c.fillStyle = alpha(col.ink, 0.16); c.beginPath(); c.arc(cx, cy, r, Math.PI, 0); c.fill();
+      c.fillStyle = 'rgba(230,191,198,.15)'; c.beginPath(); c.arc(cx, cy, r, Math.PI, 0); c.fill();
       c.globalCompositeOperation = 'destination-out';
-      [[9, 2.5], [17, 2], [25, 1.5]].forEach(([dy, h]) => c.fillRect(cx - r, cy - dy, 2 * r, h));
+      [[8, 2], [15, 1.5]].forEach(([dy, h]) => c.fillRect(cx - r, cy - dy, 2 * r, h));
+      c.globalCompositeOperation = 'source-over';
+      c.strokeStyle = alpha(col.accent, 0.32); c.lineWidth = 0.75; c.beginPath(); c.arc(cx, cy, r, Math.PI, 0); c.stroke();
       c.restore();
     },
     past(c, xn, plotT, plotB, fadeX, col) {
-      fadeX.addColorStop(0, alpha(col.zone, 0.3)); fadeX.addColorStop(1, alpha(col.zone, 0));
-      c.strokeStyle = fadeX; c.lineWidth = 1;
-      for (let y = plotB - 6; y > plotT; y -= 9) { c.beginPath(); c.moveTo(0, y + .5); c.lineTo(xn, y + .5); c.stroke(); }
+      fadeX.addColorStop(0, alpha(col.zone, 0.24)); fadeX.addColorStop(1, alpha(col.zone, 0));
+      c.strokeStyle = fadeX; c.lineWidth = 0.75;
+      for (let y = plotB - 5, s = 15; y > plotT; y -= s, s = Math.max(5, s * .86)) { c.beginPath(); c.moveTo(0, Math.round(y) + .5); c.lineTo(xn, Math.round(y) + .5); c.stroke(); }
     },
     rider(c, ghost, col) {
-      c.strokeStyle = alpha(col.accent, ghost ? 0.85 : 1); c.lineWidth = ghost ? 1.5 : 1.75; c.lineJoin = 'round'; c.lineCap = 'round';
-      if (ghost) c.setLineDash([3, 2.5]);
-      c.translate(0, -8); c.stroke(OUTRIGGER); c.setLineDash([]);
+      c.strokeStyle = alpha(col.accent, ghost ? 0.5 : 1); c.lineWidth = ghost ? 1 : 1.75; c.lineJoin = 'round'; c.lineCap = 'round';
+      c.translate(0, -8); c.stroke(OUTRIGGER);
     },
   },
   space: {
     voice: (t, s, col) => `${s} ${col.font}`,
     scenery(c, W, plotT, plotB, Y, b, col) {
-      c.strokeStyle = alpha(col.ink, 0.06); c.lineWidth = 1;
+      c.strokeStyle = alpha(col.ink, 0.05); c.lineWidth = 1;
       for (let v = 0.01; Y(v) > plotT; v += 0.01) { c.beginPath(); c.moveTo(0, Math.round(Y(v)) + .5); c.lineTo(W, Math.round(Y(v)) + .5); c.stroke(); }
-      c.save(); c.beginPath(); c.rect(0, plotT, W, plotB - plotT); c.clip();
-      c.strokeStyle = alpha(col.ink, 0.07); c.beginPath(); c.arc(W * 0.3, plotB + 700 - 30, 700, Math.PI * 1.1, Math.PI * 1.9); c.stroke();
+      const r = 17, rx = r * 2.15, ry = r * 0.57;
+      c.save(); c.translate(W - 74, plotB - 30); c.rotate(-0.24);
+      c.strokeStyle = alpha(col.ink, 0.17); c.fillStyle = col.bg;
+      c.beginPath(); c.ellipse(0, 0, rx, ry, 0, Math.PI, 2 * Math.PI); c.stroke();
+      c.beginPath(); c.arc(0, 0, r, 0, 2 * Math.PI); c.fill(); c.stroke();
+      c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, Math.PI); c.stroke();
       c.restore();
-      let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    for (let k = 0, drawn = 0; k < 80 && drawn < 18; k++) {
-        const x = rnd() * W, y = plotT + rnd() * (plotB - plotT);
-        if (y > Y(b.ceil) - 6 && y < Y(b.floor) + 6) continue;
-        drawn++; c.fillStyle = alpha(col.ink, 0.15 + rnd() * 0.3); c.fillRect(x, y, 1, 1);
-      }
     },
     past(c, xn, plotT, plotB, fadeX, col) {
-      fadeX.addColorStop(0, alpha(col.ink, 0.07)); fadeX.addColorStop(1, alpha(col.ink, 0));
-      c.fillStyle = fadeX; c.fillRect(0, plotT, xn, plotB - plotT);
+      fadeX.addColorStop(0, alpha(col.ink, 0.13)); fadeX.addColorStop(1, alpha(col.ink, 0));
+      c.strokeStyle = fadeX; c.lineWidth = 0.75; const h = plotB - plotT;
+      for (let x = -h; x < xn; x += 7) { c.beginPath(); c.moveTo(x, plotB); c.lineTo(x + h, plotT); c.stroke(); }
     },
     rider(c, ghost, col) {
-      c.strokeStyle = alpha(col.accent, ghost ? 0.8 : 1); c.lineWidth = ghost ? 1.3 : 1.5; c.lineJoin = 'round'; c.lineCap = 'round';
-      if (ghost) c.setLineDash([2.5, 2.5]);
+      c.strokeStyle = alpha(col.accent, ghost ? 0.5 : 1); c.lineWidth = ghost ? 1 : 1.4; c.lineJoin = 'round'; c.lineCap = 'round';
       c.rotate(ghost ? 0 : Math.max(-0.5, Math.min(0.5, -Math.atan(an.slope * 14)))); c.translate(0, -4);
-      c.stroke(ROCKET); c.setLineDash([]);
+      c.stroke(ghost ? ROCKET_HULL : ROCKET);
     },
   },
 };
 LOOKS.deco = {
   voice: (t, s, col) => `${t.replace(/^\d+/, '400')} ${col.font}`,
   scenery(c, W, plotT, plotB, Y, b, col) {
-    // One palm frond leans in from the top right corner.
-    const x0 = W + 8, y0 = plotT + 30, x1 = W - 122, y1 = plotT + 132, qx = W - 96, qy = plotT + 16;
-    c.save(); c.beginPath(); c.rect(0, 0, W, plotB); c.clip();
-    c.strokeStyle = alpha(col.accent, 0.15); c.lineWidth = 1; c.lineCap = 'round';
-    c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(qx, qy, x1, y1); c.stroke();
-    for (let k = 1; k <= 13; k++) {
-      const u = k / 14, v = 1 - u;
-      const x = v * v * x0 + 2 * v * u * qx + u * u * x1, y = v * v * y0 + 2 * v * u * qy + u * u * y1;
-      const tx = 2 * v * (qx - x0) + 2 * u * (x1 - qx), ty = 2 * v * (qy - y0) + 2 * u * (y1 - qy), n = Math.hypot(tx, ty);
-      const len = 46 * Math.sin(Math.PI * (0.12 + 0.82 * u)) + 8;
-      [1, -1].forEach(side => {
-        const a = Math.atan2(ty, tx) + side * 0.62, ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len + len * 0.22;
-        c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(a) * len * 0.55, y + Math.sin(a) * len * 0.55, ex, ey); c.stroke();
-      });
-    }
-    c.restore();
+    const k = 2;
+    c.save(); c.translate(W - 74, plotB - 17 * k); c.scale(k, k);
+    c.strokeStyle = alpha(col.accent, 0.14); c.lineWidth = 1 / k; c.lineJoin = 'round'; c.lineCap = 'round';
+    c.stroke(FANPALM); c.restore();
   },
   past(c, xn, plotT, plotB, fadeX, col) {
-    fadeX.addColorStop(0, alpha(col.zone, 0.34)); fadeX.addColorStop(1, alpha(col.zone, 0));
-    c.strokeStyle = fadeX; c.lineWidth = 1;
-    for (let x = 3.5; x < xn; x += 7) { c.beginPath(); c.moveTo(x, plotT); c.lineTo(x, plotB); c.stroke(); }
+    fadeX.addColorStop(0, alpha(col.zone, 0.22)); fadeX.addColorStop(1, alpha(col.zone, 0));
+    c.strokeStyle = fadeX; c.lineWidth = 0.75;
+    for (let x = 4.5; x < xn; x += 9) { c.beginPath(); c.moveTo(x, plotT); c.lineTo(x, plotB); c.stroke(); }
   },
   rider(c, ghost, col) {
-    c.strokeStyle = alpha(col.accent, ghost ? 0.85 : 1); c.lineWidth = ghost ? 1.1 : 1.3; c.lineJoin = 'round'; c.lineCap = 'round';
-    if (ghost) c.setLineDash([2.5, 2]);
-    c.translate(0, -9); c.stroke(FANPALM); c.setLineDash([]);
+    c.strokeStyle = alpha(col.accent, ghost ? 0.5 : 1); c.lineWidth = ghost ? 1 : 1.3; c.lineJoin = 'round'; c.lineCap = 'round';
+    c.translate(0, -9); if (!ghost) { c.fillStyle = col.bg; c.fill(DAISY); } c.stroke(DAISY);
   },
 };
 LOOKS.noir = {
   voice: (t, s, col) => `italic ${t} ${cssVar('--display-font')}`, voiceDy: 1,
   scenery(c, W, plotT, plotB, Y, b, col) {
-    const cx = W - 66, top = plotB - 46;
+    const cx = W - 82, top = plotB - 46;
     c.save(); c.beginPath(); c.rect(0, 0, W, plotB); c.clip();
     const glow = c.createRadialGradient(cx, top - 8, 0, cx, top - 8, 150);
     glow.addColorStop(0, 'rgba(236,178,120,.16)'); glow.addColorStop(0.35, 'rgba(200,110,80,.06)'); glow.addColorStop(1, 'rgba(200,110,80,0)');
     c.fillStyle = glow; c.fillRect(0, 0, W, plotB);
-    c.strokeStyle = alpha(col.ink, 0.3); c.lineWidth = 1; c.lineJoin = 'round'; c.lineCap = 'round';
+    c.strokeStyle = alpha(col.ink, 0.22); c.fillStyle = 'rgba(236,178,120,.5)'; c.lineWidth = 1; c.lineJoin = 'round'; c.lineCap = 'round';
     [[cx, top], [cx + 17, top + 18]].forEach(([x, y]) => {
-      c.beginPath(); c.moveTo(x - 2.5, plotB); c.lineTo(x - 2.5, y); c.lineTo(x + 2.5, y); c.lineTo(x + 2.5, plotB);
-      c.moveTo(x, y); c.lineTo(x, y - 3);
-      c.moveTo(x, y - 13); c.bezierCurveTo(x + 4.5, y - 7, x + 2.6, y - 3.2, x, y - 3.2); c.bezierCurveTo(x - 2.6, y - 3.2, x - 4.5, y - 7, x, y - 13);
-      c.stroke();
+      c.beginPath(); c.moveTo(x - 3.5, plotB); c.lineTo(x - 3.5, y); c.lineTo(x + 3.5, y); c.lineTo(x + 3.5, plotB);
+      c.moveTo(x, y); c.lineTo(x, y - 3); c.stroke();
+      c.beginPath(); c.moveTo(x, y - 13); c.bezierCurveTo(x + 4.5, y - 7, x + 2.6, y - 3.2, x, y - 3.2); c.bezierCurveTo(x - 2.6, y - 3.2, x - 4.5, y - 7, x, y - 13);
+      c.fill();
     });
     c.restore();
   },
   past(c, xn, plotT, plotB, fadeX, col) {
-    fadeX.addColorStop(0, 'rgba(142,28,48,.36)'); fadeX.addColorStop(1, 'rgba(142,28,48,0)');
+    fadeX.addColorStop(0, 'rgba(150,30,50,.2)'); fadeX.addColorStop(1, 'rgba(150,30,50,0)');
     c.fillStyle = fadeX; c.fillRect(0, plotT, xn, plotB - plotT);
+    const ln = c.createLinearGradient(xn - 36, 0, xn, 0); ln.addColorStop(0, alpha(col.accent, 0.3)); ln.addColorStop(1, alpha(col.accent, 0));
+    c.strokeStyle = ln; c.lineWidth = 0.75; const h = plotB - plotT;
+    for (let x = -h; x < xn; x += 7) { c.beginPath(); c.moveTo(x, plotT); c.lineTo(x + h, plotB); c.stroke(); }
   },
   rider(c, ghost, col) {
     c.translate(0, -7); c.scale(0.86, 0.86);
-    c.strokeStyle = alpha(col.accent, ghost ? 0.75 : 1); c.fillStyle = alpha(col.accent, ghost ? 0.22 : 1); c.lineWidth = 0.8; c.lineJoin = 'round';
+    c.strokeStyle = alpha(col.accent, ghost ? 0.5 : 1); c.fillStyle = ghost ? alpha(col.accent, 0.1) : '#7d1727'; c.lineWidth = ghost ? 1 / 0.86 : 1.1; c.lineJoin = 'round';
     c.fill(BAT); c.stroke(BAT);
   },
 };
@@ -361,7 +359,9 @@ function draw() {
   const col = {
     ink: cssVar('--ink'), muted: cssVar('--muted'), accent: cssVar('--accent'), zone: cssVar('--zone'),
     band: cssVar('--band'), ceil: cssVar('--ceil'), font: cssVar('--chart-font') || 'sans-serif', bg: cssVar('--card-solid') || cssVar('--bg-solid') || '#000',
+    r: Math.min(6, parseFloat(cssVar('--radius')) || 3),
   };
+  col.zoneBg = mix(col.bg, col.zone, 0.13);
   const now = Date.now(), b = an.band;
   col.voice = (t, s) => LOOK().voice(t, s, col);
   let x0 = now - PAST;
@@ -466,19 +466,19 @@ function draw() {
   c.strokeStyle = col.ink; c.lineWidth = 2; c.lineJoin = 'round'; c.lineCap = 'round';
   c.beginPath(); for (let i = iA; i <= iN; i++) c.lineTo(X(tx(i)), Y(an.p50[i])); c.stroke();
   c.strokeStyle = fut ? col.accent : alpha(col.ink, 0.75); c.lineWidth = fut ? 1.75 : 1.5; c.setLineDash([0.5, 5]);
-  c.beginPath(); c.moveTo(X(tx(iN)), Y(an.p50[iN]));
-  for (let k = 0; k <= kEnd; k++) c.lineTo(X(tA(k)), Y(ahead[k]));
+  c.beginPath();
+  for (let k = 0; k <= kEnd; k++) if (X(tA(k)) >= X(now) + 16) c.lineTo(X(tA(k)), Y(ahead[k]));
   c.stroke(); c.setLineDash([]); c.lineCap = 'butt';
 
   c.font = zoneFont; c.textAlign = 'left'; c.lineJoin = 'round';
-  c.strokeStyle = alpha(col.bg, 0.85); c.lineWidth = 4; c.strokeText(zoneLabel, 10, yc + 15);
+  c.strokeStyle = col.zoneBg; c.lineWidth = 4; c.strokeText(zoneLabel, 10, yc + 15);
   c.fillStyle = alpha(col.zone, 0.9); c.fillText(zoneLabel, 10, yc + 15);
 
   [['ceil', b.ceil], ['floor', b.floor]].forEach(([edge, v]) => {
     const p = plates[edge], on = zoneDrag && zoneDrag.edge === edge;
     c.fillStyle = on ? col.zone : (cssVar('--sheet-bg') || col.bg);
     c.strokeStyle = alpha(col.zone, 0.85); c.lineWidth = 1;
-    c.beginPath(); c.roundRect(p.x + .5, p.y + .5, 40, 18, 3); c.fill(); c.stroke();
+    c.beginPath(); c.roundRect(p.x + .5, p.y + .5, 40, 18, col.r); c.fill(); c.stroke();
     c.fillStyle = on ? col.bg : col.zone; c.font = `600 11px ${col.font}`; c.textAlign = 'center';
     c.fillText(G.bac(v), p.x + 20.5, p.y + 13);
   });
@@ -513,8 +513,8 @@ function draw() {
   }
   if (scroll) {
     const f = t => (t - scroll.tS) / scroll.total * W;
-    c.fillStyle = alpha(col.muted, 0.18); c.beginPath(); c.roundRect(0, H - 5, W, 3, 1.5); c.fill();
-    c.fillStyle = alpha(col.ink, view ? 0.75 : 0.45); c.beginPath(); c.roundRect(f(x0), H - 6, Math.max(18, f(x1) - f(x0)), 5, 2.5); c.fill();
+    c.fillStyle = alpha(col.muted, 0.3); c.fillRect(0, H - 4, W, 1);
+    c.fillStyle = view ? col.ink : alpha(col.muted, 0.85); c.fillRect(f(x0), H - 5, Math.max(18, f(x1) - f(x0)), 3);
   }
 
   if (place && place.on && place.t) {
@@ -543,17 +543,19 @@ function draw() {
     c.font = col.voice('600 15px', '500 12px');
     const gx = gAt && gAt > now + G.SOON ? X(gAt) : -1e9;
     const w = c.measureText(tag).width, left = xr + w + 30 > W - 58 || (gx > xr && gx - xr < w + 40);
-    const tx0 = left ? xr - 16 - w - 12 : xr + 16;
+    const gap = feelDue() && !place && !explore && !zoneDrag ? 28 : 16;
+    const tx0 = left ? xr - gap - w - 12 : xr + gap;
     let ty = Math.max(plotT + 10, yr - 14);
     if (tx0 - 4 < labelBox.x1 && tx0 + w + 16 > labelBox.x0 && ty - 11 < labelBox.y1 && ty + 5 > labelBox.y0) ty = yr + 26;
-    c.fillStyle = alpha(col.bg, 0.75); c.fillRect(tx0 - 4, ty - 11, w + 20, 16);
-    c.fillStyle = col.ink; c.textAlign = 'left'; c.fillText(tag, tx0, ty);
+    const paper = ty - 4 > Y(b.ceil) && ty - 4 < Y(b.floor) ? col.zoneBg : col.bg;
+    c.textAlign = 'left'; c.lineJoin = 'round'; c.strokeStyle = paper; c.lineWidth = 4; c.strokeText(tag, tx0, ty);
+    c.fillStyle = col.ink; c.fillText(tag, tx0, ty);
     const ax = tx0 + w + 8, ay = ty - 4, dir = an.slope > 0.004 ? -1 : an.slope < -0.004 ? 1 : 0;
-    c.strokeStyle = col.ink; c.lineWidth = 1.1; c.lineCap = 'round';
+    c.lineCap = 'round';
     c.beginPath(); c.moveTo(ax - 3, ay - dir * 3); c.lineTo(ax + 3, ay + dir * 3);
     c.moveTo(ax + 3, ay + dir * 3); c.lineTo(ax + 3 - (dir ? 0 : 2.5), ay + dir * 3 - (dir ? dir * 3 : 2.5));
     c.moveTo(ax + 3, ay + dir * 3); c.lineTo(ax + (dir ? 0 : 0.5), ay + dir * 3 + (dir ? 0 : 2.5));
-    c.stroke(); c.lineCap = 'butt';
+    c.strokeStyle = paper; c.lineWidth = 4.5; c.stroke(); c.strokeStyle = col.ink; c.lineWidth = 1.1; c.stroke(); c.lineCap = 'butt';
   }
   if (cap && (!an.empty || !cap.feel) && riderOn) speak(c, xr, yr, W, plotT, col);
   if (explore && explore.past) {
