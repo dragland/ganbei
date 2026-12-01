@@ -122,7 +122,7 @@ footer { flex: none; padding: 10px 0 calc(12px + env(safe-area-inset-bottom)); d
 .barSpace.on { border-color: #ff4b2b; }
 /* deco card */
 .barDeco { background: #0a1712; color: #efe7d3; border: 1px solid #24382f; box-shadow: inset 0 0 0 4px #0a1712, inset 0 0 0 5px rgba(79,194,148,.2); }
-.barDeco b { font-family: 'Poiret One', sans-serif; font-weight: 400; font-size: 17px; letter-spacing: .2em; text-transform: uppercase; color: #e0c382; line-height: 1.5; margin-right: -.2em; }
+.barDeco b { font-family: 'Poiret One', sans-serif; font-weight: 400; font-size: 17px; letter-spacing: .2em; text-transform: uppercase; color: #e0c382; line-height: 1.5; margin-right: -.2em; max-width: 7em; text-align: center; }
 .barDeco .barArt .palm { stroke: #cfae68; stroke-width: .9; stroke-linejoin: round; }
 .barDeco .barArt .plinth { stroke: rgba(79,194,148,.75); stroke-width: 1; }
 .barDeco.on { border-color: #cfae68; }

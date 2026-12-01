@@ -24,11 +24,11 @@ const FANPALM = new Path2D('M0 12L19.7 -3.4L13.9 -3.7L13 -9.4L7.5 -7.6L4.5 -12.6
 const BARS = {
   tiki: { name: 'Night Orchid', go: 'Ganbei!', done: 'Ashore', coast: 'Drift', zone: 'the zone',
     vibes: { chill: 'Calm seas', buzzed: 'Trade winds', send: 'Full sail' } },
-  space: { name: 'Saturn Club', pre: 'T−', go: 'Go', done: 'Landed', coast: 'Coast', zone: 'ZONE',
+  space: { name: 'Saturn Lounge', pre: 'T−', go: 'Go', done: 'Landed', coast: 'Coast', zone: 'ZONE',
     vibes: { chill: 'Low orbit', buzzed: 'Transit', send: 'Full burn' } },
-  deco: { name: 'Palm Court', go: 'Chin-chin', done: 'Goodnight', coast: 'Interlude', zone: 'the zone',
+  deco: { name: 'Emerald Daisy', go: 'Chin-chin', done: 'Goodnight', coast: 'Interlude', zone: 'the zone',
     vibes: { chill: 'Waltz', buzzed: 'Foxtrot', send: 'Charleston' } },
-  noir: { name: 'Belladonna', go: 'Encore', done: 'Daybreak', coast: 'Linger', zone: 'the glow',
+  noir: { name: 'Café L’Inferno', go: 'Encore', done: 'Daybreak', coast: 'Linger', zone: 'the glow',
     vibes: { chill: 'Nightcap', buzzed: 'After dark', send: 'Till dawn' } },
 };
 const THEMES = Object.keys(BARS);

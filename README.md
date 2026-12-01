@@ -14,7 +14,7 @@ Paces a night out: log your drinks, watch the curve, know when the next round la
 - It counts down to the next round, timed to keep you in the zone without tipping over
 - Drag a glass into the past for the round you forgot, or into the future to see where it would land
 - Tell it how you feel and the zone moves to match
-- Two bars to drink in: Night Orchid and Saturn Club
+- Four bars to drink in: Night Orchid, Saturn Lounge, Emerald Daisy and Café L’Inferno
 
 An estimate, never a guide to driving.
 
