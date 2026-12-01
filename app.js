@@ -17,6 +17,7 @@ const GLYPH = {
 const svg = d => `<svg class="glyph" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
 const P2D = {}; for (const k in GLYPH) P2D[k] = new Path2D(GLYPH[k]);
 const ROCKET = new Path2D('M0 -17c4.5 3.6 6.4 9.6 5.4 16.5H-5.4C-6.4 -7.4 -4.5 -13.4 0 -17z M-5 -4l-4.5 6.5H-5 M5 -4l4.5 6.5H5 M0 -10.8a2.3 2.3 0 1 0 .01 0z M-2.6 2.5l2.6 4.5 2.6-4.5');
+const BAT = new Path2D('M0 -2.4L1.8 -6.2L3.1 -2.2Q7 -4 9.5 -11.5Q16.5 -11 21 -4.5Q17 -4.5 15 1Q11.5 -1.4 9 3Q5.6 1.4 2.4 4.6L0 8L-2.4 4.6Q-5.6 1.4 -9 3Q-11.5 -1.4 -15 1Q-17 -4.5 -21 -4.5Q-16.5 -11 -9.5 -11.5Q-7 -4 -3.1 -2.2L-1.8 -6.2z');
 const OUTRIGGER = new Path2D('M-15 5.5q15 5.5 30 0 M-1.5 4V-19 M-1.5 -19Q12 -8 11 2.5H-1.5z M-12 11.5h11 M-8 6.2v5.3');
 const FANPALM = new Path2D('M0 12L19.7 -3.4L13.9 -3.7L13 -9.4L7.5 -7.6L4.5 -12.6L0 -9L-4.5 -12.6L-7.5 -7.6L-13 -9.4L-13.9 -3.7L-19.7 -3.4zM2.5 5.5L7.5 -7.6M0 5L0 -9M-2.5 5.5L-7.5 -7.6M0 12v5');
 
@@ -27,8 +28,8 @@ const BARS = {
     vibes: { chill: 'Low orbit', buzzed: 'Transit', send: 'Full burn' } },
   deco: { name: 'Palm Court', go: 'Chin-chin', done: 'Goodnight', coast: 'Interlude', zone: 'the zone',
     vibes: { chill: 'Waltz', buzzed: 'Foxtrot', send: 'Charleston' } },
-  noir: { name: 'Noir', go: 'Go', done: 'Done', coast: 'Coast', zone: 'the zone',
-    vibes: { chill: 'Chill', buzzed: 'Buzzed', send: 'Send' } },
+  noir: { name: 'Belladonna', go: 'Encore', done: 'Daybreak', coast: 'Linger', zone: 'the glow',
+    vibes: { chill: 'Nightcap', buzzed: 'After dark', send: 'Till dawn' } },
 };
 const THEMES = Object.keys(BARS);
 const PAST = 2 * 60 * MIN;
@@ -321,7 +322,33 @@ LOOKS.deco = {
     c.translate(0, -9); c.stroke(FANPALM); c.setLineDash([]);
   },
 };
-LOOKS.noir = { ...LOOKS.space };
+LOOKS.noir = {
+  voice: (t, s, col) => `italic ${t} ${cssVar('--display-font')}`, voiceDy: 1,
+  scenery(c, W, plotT, plotB, Y, b, col) {
+    const cx = W - 66, top = plotB - 46;
+    c.save(); c.beginPath(); c.rect(0, 0, W, plotB); c.clip();
+    const glow = c.createRadialGradient(cx, top - 8, 0, cx, top - 8, 150);
+    glow.addColorStop(0, 'rgba(236,178,120,.16)'); glow.addColorStop(0.35, 'rgba(200,110,80,.06)'); glow.addColorStop(1, 'rgba(200,110,80,0)');
+    c.fillStyle = glow; c.fillRect(0, 0, W, plotB);
+    c.strokeStyle = alpha(col.ink, 0.3); c.lineWidth = 1; c.lineJoin = 'round'; c.lineCap = 'round';
+    [[cx, top], [cx + 17, top + 18]].forEach(([x, y]) => {
+      c.beginPath(); c.moveTo(x - 2.5, plotB); c.lineTo(x - 2.5, y); c.lineTo(x + 2.5, y); c.lineTo(x + 2.5, plotB);
+      c.moveTo(x, y); c.lineTo(x, y - 3);
+      c.moveTo(x, y - 13); c.bezierCurveTo(x + 4.5, y - 7, x + 2.6, y - 3.2, x, y - 3.2); c.bezierCurveTo(x - 2.6, y - 3.2, x - 4.5, y - 7, x, y - 13);
+      c.stroke();
+    });
+    c.restore();
+  },
+  past(c, xn, plotT, plotB, fadeX, col) {
+    fadeX.addColorStop(0, 'rgba(142,28,48,.36)'); fadeX.addColorStop(1, 'rgba(142,28,48,0)');
+    c.fillStyle = fadeX; c.fillRect(0, plotT, xn, plotB - plotT);
+  },
+  rider(c, ghost, col) {
+    c.translate(0, -7); c.scale(0.86, 0.86);
+    c.strokeStyle = alpha(col.accent, ghost ? 0.75 : 1); c.fillStyle = alpha(col.accent, ghost ? 0.22 : 1); c.lineWidth = 0.8; c.lineJoin = 'round';
+    c.fill(BAT); c.stroke(BAT);
+  },
+};
 
 function draw() {
   const cv = $('chart'), dpr = window.devicePixelRatio || 1;

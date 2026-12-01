@@ -127,8 +127,12 @@ footer { flex: none; padding: 10px 0 calc(12px + env(safe-area-inset-bottom)); d
 .barDeco .barArt .plinth { stroke: rgba(79,194,148,.75); stroke-width: 1; }
 .barDeco.on { border-color: #cfae68; }
 /* noir card */
-.barNoir { background: #0c0809; color: #e6d8d4; border: 1px solid #2c1a1c; }
-.barNoir.on { border-color: #a3242f; }
+.barNoir { background: #0e0809; color: #eadccb; border: 1px solid #33191d; box-shadow: inset 0 0 0 4px #0e0809, inset 0 0 0 5px rgba(196,52,71,.3); }
+.barNoir b { font-family: 'Bodoni Moda', serif; font-style: italic; font-weight: 400; font-size: 19px; letter-spacing: .01em; color: #eadccb; line-height: 1.2; }
+.barNoir .barArt .moon { stroke: rgba(234,220,203,.38); stroke-width: .8; }
+.barNoir .barArt .bat { fill: #8a1a2c; stroke: #8a1a2c; stroke-width: .4; stroke-linejoin: round; }
+.barNoir .barArt .rib { stroke: #0e0809; stroke-width: .4; }
+.barNoir.on { border-color: #c43447; }
 
 .choices { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
 .choices button { display: flex; align-items: baseline; justify-content: space-between; padding: 19px 20px; border: 1px solid var(--line); border-radius: var(--radius-lg, 12px);
@@ -218,7 +222,7 @@ body[data-state=placing] .stateBig { color: var(--ink); text-shadow: none; }
 .drawer > * { flex-shrink: 0; }
 .miniBar.barTiki b { font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 600; font-size: 19px; color: #e3a548; text-transform: none; letter-spacing: 0; }
 .miniBar.barDeco b { font-family: 'Poiret One', sans-serif; font-size: 15.5px; letter-spacing: .2em; text-transform: uppercase; color: #dcbd78; margin-right: -.2em; }
-.miniBar.barNoir b { color: #e6d8d4; }
+.miniBar.barNoir b { font-family: 'Bodoni Moda', serif; font-style: italic; font-size: 17px; color: #eadccb; text-transform: none; letter-spacing: .01em; }
 .miniBar.barSpace b { font-family: 'Michroma', sans-serif; font-size: 9.5px; letter-spacing: .2em; text-transform: uppercase; color: #e9e5dc; font-style: normal; line-height: 1.6; }
 .barSpace .barArt .planet { fill: #09090a; stroke: rgba(233,229,220,.85); stroke-width: 1.2; }
 .barSpace .barArt .ring { fill: none; stroke: rgba(233,229,220,.6); stroke-width: 1; }
