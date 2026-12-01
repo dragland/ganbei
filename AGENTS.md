@@ -7,7 +7,7 @@ A static PWA with no build step and no backend. State lives in IndexedDB on the 
 - `core.js`: the model, storage, cross-tab sync and notification text. Loaded by both the page and the service worker (`importScripts`), so no DOM and no modules.
 - `app.js`: the screen, the chart and every drag. Each bar's words are in `BARS`.
 - `sw.js`: offline cache and the notification's buttons.
-- `base.css` is layout; `tiki.css` and `space.css` are the two bars.
+- `base.css` is layout; `tiki.css`, `space.css`, `deco.css` and `noir.css` are the four bars. Each bar's chart drawing is its `LOOKS` entry in `app.js`.
 - `tests/`: model tests.
 - `docs/`: the README's GIFs.
 
