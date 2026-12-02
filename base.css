@@ -41,7 +41,6 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; 
 .stateSub { font-family: var(--sub-font, var(--body-font)); font-size: var(--sub-size, 13px); color: var(--muted); margin-top: 3px; min-height: 18px; }
 body[data-state=go] .stateBig { color: var(--accent); }
 
-.tonightCard { display: flex; flex-direction: column; gap: 8px; flex: none; padding-top: 4px; }
 .q { font-family: var(--caps-font); font-size: var(--caps-size, 10.5px); letter-spacing: var(--caps-track, .2em); text-transform: uppercase; color: var(--muted); margin-top: 8px; line-height: 14px; }
 .seg { display: flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .seg button { flex: 1; min-height: 44px; padding: 13px 4px; font-family: var(--control-font, var(--body-font)); font-size: var(--control-size, 14px); line-height: 18px; color: var(--muted); transition: background .15s, color .15s, box-shadow .15s; }
@@ -112,11 +111,12 @@ footer { flex: none; padding: 10px 0 calc(12px + env(safe-area-inset-bottom)); d
 .sub { color: var(--muted); margin: 0; line-height: 1.5; font-family: var(--sub-font, var(--body-font)); font-size: var(--sub-lg, 15px); }
 
 .heroMark { font-family: var(--mark-font); font-weight: var(--mark-weight, 700); font-size: var(--hero-size, 84px); color: var(--mark-color, var(--accent));
-  letter-spacing: .02em; line-height: 1; margin-bottom: 44px; }
+  letter-spacing: .02em; line-height: 1; margin-bottom: 24px; height: 132px; display: grid; place-content: center; }
 .bars { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; margin-top: 6px; }
 .barCard { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px;
   height: 172px; padding: 16px 10px 14px; overflow: hidden; transition: transform .15s, box-shadow .2s, border-color .2s; }
 .barCard.on { transform: translateY(-3px); }
+.bars:has(.on) .barCard:not(.on) { opacity: .5; }
 .barArt { position: absolute; top: 22px; left: 50%; width: 100px; margin-left: -50px; fill: none; }
 .miniBars { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .miniBar { height: 64px; display: grid; place-items: center; padding: 0 8px; }
@@ -125,11 +125,6 @@ footer { flex: none; padding: 10px 0 calc(12px + env(safe-area-inset-bottom)); d
 .barCard, .miniBar { background: var(--pick-bg); color: var(--ink); border: 1px solid var(--pick-line); border-radius: var(--pick-radius);
   box-shadow: inset 0 0 0 4px var(--pick-bg), inset 0 0 0 5px var(--pick-ring); }
 .barCard.on, .miniBar.on { border-color: var(--accent); }
-
-.choices { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
-.choices button { display: flex; align-items: baseline; justify-content: space-between; padding: 19px 20px; border: 1px solid var(--line); border-radius: var(--radius-lg, 12px);
-  font-family: var(--choice-font, var(--body-font)); font-size: var(--choice-size, 17px); text-align: left; transition: background .15s, color .15s, border-color .15s; }
-.choices button.on { background: var(--sel-bg); color: var(--sel-ink); border-color: var(--sel-line, var(--sel-bg)); }
 
 .wheels { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 8px; margin-top: 18px; }
 .wheels > div { display: flex; flex-direction: column; align-items: center; gap: 8px; }
@@ -159,6 +154,7 @@ footer { flex: none; padding: 10px 0 calc(12px + env(safe-area-inset-bottom)); d
 .primary { width: 100%; padding: 18px; border-radius: var(--radius); background: var(--pour-bg); color: var(--pour-ink); box-shadow: var(--pour-shadow, none);
   font-family: var(--pour-font, var(--display-font)); font-size: var(--pour-size, 18px); letter-spacing: var(--pour-track, 0); text-shadow: var(--pour-text-shadow, none); transition: transform .08s; }
 .primary:active { transform: scale(.98); }
+.primary:disabled { visibility: hidden; }
 .link { display: block; margin: 0 auto; color: var(--muted); padding: 10px 18px; }
 
 .dragGlyph { position: fixed; z-index: 40; pointer-events: none; width: 46px; height: 46px; margin: -84px 0 0 -23px;
@@ -190,6 +186,9 @@ body[data-state=placing] .stateBig { color: var(--ink); text-shadow: none; }
 .night b { display: block; font-weight: 500; font-size: 14px; }
 .night small { color: var(--muted); font-size: 11px; }
 .night .nums { text-align: right; }
+.night .del { justify-self: end; padding: 9px 12px; border: 1px solid var(--ceil); border-radius: var(--radius); color: var(--ceil);
+  font-family: var(--control-font, var(--body-font)); font-size: 13px; }
+.history .more { margin-top: 10px; }
 .spark { width: 84px; height: 28px; display: block; }
 .spark polyline { fill: none; stroke: var(--ink); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
 .spark rect { fill: var(--zone); opacity: .18; }
@@ -203,3 +202,10 @@ body[data-state=placing] .stateBig { color: var(--ink); text-shadow: none; }
 .gh { display: inline-flex; align-items: center; gap: 10px; margin-top: 34px; padding: 10px 14px; color: var(--muted); font-family: var(--caps-font); font-size: 13px; letter-spacing: .04em; text-decoration: none; }
 .gh svg { width: 20px; height: 20px; fill: currentColor; }
 .gh:active { color: var(--ink); }
+
+@media (max-height: 740px) {
+  .heroMark { margin-bottom: 8px; }
+  .barCard { height: 132px; }
+  .barArt { top: 12px; width: 84px; margin-left: -42px; }
+  .step .gh { display: none; }
+}

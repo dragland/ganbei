@@ -78,7 +78,7 @@
 :root[data-theme=deco] .night b { font-weight: 400; }
 :root[data-theme=deco] .heroMark { color: var(--accent); }
 :root[data-theme=deco] .fine, :root[data-theme=deco] .youGrid small { letter-spacing: .06em; }
-:root[data-theme=deco] .wheelItem, :root[data-theme=deco] .youGrid b, :root[data-theme=deco] .counter b, :root[data-theme=deco] .stepRow b, :root[data-theme=deco] .tolRow b, :root[data-theme=deco] .choices button { font-weight: 300; }
+:root[data-theme=deco] .wheelItem, :root[data-theme=deco] .youGrid b, :root[data-theme=deco] .counter b, :root[data-theme=deco] .stepRow b, :root[data-theme=deco] .tolRow b { font-weight: 300; }
 .barCard[data-theme=deco] b, .miniBar[data-theme=deco] b { font-family: 'Poiret One', sans-serif; font-weight: 400; font-size: 18px; letter-spacing: .2em; text-transform: uppercase; color: #e6c98a; -webkit-text-stroke: .4px currentColor; line-height: 1.5; margin-right: -.2em; max-width: 7em; text-align: center; }
 .miniBar[data-theme=deco] b { font-size: 15.5px; -webkit-text-stroke: .35px currentColor; }
 .barCard[data-theme=deco] .daisy { stroke: #cfae68; stroke-width: .9; stroke-linejoin: round; vector-effect: non-scaling-stroke; }

@@ -70,7 +70,6 @@
 :root[data-theme=tiki] .sheet h3 { font-style: italic; font-size: 26px; font-weight: 500; }
 :root[data-theme=tiki] .step h2 { font-style: italic; font-weight: 500; }
 :root[data-theme=tiki] .zoneSummary { font-style: italic; font-weight: 600; color: var(--accent); }
-:root[data-theme=tiki] .choices button { font-weight: 600; }
 :root[data-theme=tiki] .seg button { letter-spacing: .06em; }
 :root[data-theme=tiki] .wheelItem { font-weight: 500; }
 :root[data-theme=tiki] .wheelItem.sel { color: var(--accent); }

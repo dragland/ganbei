@@ -57,19 +57,25 @@ async function boot() {
   }
   buildStrip();
   wire();
-  if (!st.profile) startOnboard();
-  else if (!st.prefs.barChosen) startOnboard(true);
-  else maybeCheckIn();
   refresh();
+  gate(true);
   setInterval(tick, 1000);
   setInterval(refresh, 20000);
-  const reload = async () => { st = await G.load(); if (st.prefs.theme !== document.documentElement.dataset.theme) setTheme(st.prefs.theme, false); };
   G.onSaved(async () => { await reload(); refresh(); });
   document.addEventListener('visibilitychange', async () => {
-    if (!document.hidden) { await reload(); lastNotif = ''; capLast = 0; refresh(); }
+    if (document.hidden) return;
+    if (ob && ob.steps === NIGHT && ob.i === 0 && !$('onboard').hidden) $('onboard').hidden = true;
+    await reload(); lastNotif = ''; capLast = 0; refresh(); gate(true);
   });
   window.addEventListener('resize', () => { fitName(); draw(); });
   document.fonts.addEventListener('loadingdone', () => { fitName(); draw(); });
+}
+
+// An open flow keeps its unsaved answers in st until Start saves them, so nothing saves or reloads st while it is open.
+async function reload() {
+  if (!$('onboard').hidden) return;
+  st = await G.load();
+  if (st.prefs.theme !== document.documentElement.dataset.theme) setTheme(st.prefs.theme, false);
 }
 
 function refresh() {
@@ -80,7 +86,7 @@ function refresh() {
   if (G.rollover(st, now)) persist();
   an = G.analyze(st, now);
   explore = null;
-  maybeCheckIn();
+  gate(false);
   render();
   draw();
   pushNotif(now);
@@ -102,7 +108,7 @@ function pushNotif(now) {
 // The bar name shows whole or not at all. Reading a width forces a layout, so this measures only when an input to the fit has changed.
 let fitKey = '';
 function fitName() {
-  const bn = $('barName'), key = [innerWidth, bn.textContent, $('tonightChip').textContent, $('tonightChip').hidden, document.documentElement.dataset.theme, document.fonts.size, document.fonts.status].join('|');
+  const bn = $('barName'), key = [innerWidth, bn.textContent, $('tonightChip').textContent, document.documentElement.dataset.theme, document.fonts.size, document.fonts.status].join('|');
   if (key === fitKey) return;
   fitKey = key; bn.hidden = false;
   const text = document.createRange(); text.selectNodeContents(bn);
@@ -110,9 +116,7 @@ function fitName() {
 }
 
 function render() {
-  const se = st.session, bar = BAR(), t = G.tonight(st), zr = t.zone && range(t.zone.floor, t.zone.ceil);
-  const live = !!(se && se.drinks.length);
-  document.body.classList.toggle('live', live);
+  const bar = BAR(), t = G.tonight(st), zr = t.zone && range(t.zone.floor, t.zone.ceil);
 
   $('barName').textContent = bar.name;
   $$('.seg[data-name=vibe] button').forEach(b => {
@@ -124,9 +128,7 @@ function render() {
   $$('.seg[data-name=meal]').forEach(s => markSeg(s, t.meal ? '1' : '0'));
   $$('.seg[data-name=vibe]').forEach(s => markSeg(s, t.zone ? 'mine' : t.vibe));
 
-  $('tonightCard').hidden = live;
-  $('tonightChip').hidden = !live;
-  $('tonightChip').textContent = `${t.meal ? 'Ate' : 'No food'} · ${zr ? `${zr} ${drinks(zr)}` : bar.vibes[t.vibe]}`;
+  $('tonightChip').textContent = G.nightOpen(st, Date.now()) ? `${t.meal ? 'Ate' : 'No food'} · ${zr ? `${zr} ${drinks(zr)}` : bar.vibes[t.vibe]}` : 'Start a night';
   $('glassBtn').hidden = !an.active;
   fitName();
 
@@ -688,7 +690,7 @@ function openSheet(id) {
   closeSheets(); sheetAt = Date.now(); $('scrim').hidden = false; $(id).hidden = false;
   if (id === 'drawer') { fillDrawer(); requestAnimationFrame(() => $('drawer').classList.add('open')); }
 }
-function closeSheets() { $('scrim').hidden = true; SHEETS.forEach(i => $(i).hidden = true); $('drawer').classList.remove('open'); confirmEnd = false; }
+function closeSheets() { $('scrim').hidden = true; SHEETS.forEach(i => $(i).hidden = true); $('drawer').classList.remove('open'); confirmEnd = false; showAll = false; armed = null; }
 
 function buildStrip() {
   $('drinkStrip').innerHTML = ORDER.map(k =>
@@ -730,26 +732,26 @@ async function setTonight(key, v) {
   unpin();
   if (st.session) st.session[key] = v;
   st.prefs[key] = v;
-  await persist(); refresh();
+  if ($('onboard').hidden) await persist();
+  refresh();
 }
 
-let confirmEnd = false;
+let confirmEnd = false, showAll = false, armed = null;
 function fillDrawer() {
   $$('.miniBar').forEach(b => b.classList.toggle('on', b.dataset.theme === theme()));
-  const live = !!(st.session && st.session.drinks.length);
   const eb = $('endNight');
   eb.textContent = confirmEnd ? 'Tap again to end' : 'End tonight';
-  eb.hidden = !live;
+  eb.hidden = !G.nightOpen(st, Date.now());
 
-  const nights = st.history.slice().reverse();
-  $('history').innerHTML = nights.length ? nights.map(h => {
+  const all = st.history.slice().reverse(), nights = showAll ? all : all.slice(0, 3);
+  $('history').innerHTML = (all.length ? nights.map(h => {
     const d = new Date(h.start), day = d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
     const pts = h.curve && h.curve.length > 1 ? h.curve : null, mx = pts ? Math.max(...pts, h.zoneBand ? h.zoneBand[1] : 0.05) : 1;
     const spark = pts ? `<svg class="spark" viewBox="0 0 100 28" preserveAspectRatio="none">${h.zoneBand ? `<rect x="0" y="${28 - h.zoneBand[1] / mx * 26}" width="100" height="${(h.zoneBand[1] - h.zoneBand[0]) / mx * 26}"/>` : ''}<polyline points="${pts.map((v, i) => `${(i / (pts.length - 1) * 100).toFixed(1)},${(28 - v / mx * 26).toFixed(1)}`).join(' ')}"/></svg>` : '<span class="spark"></span>';
     const hrs = Math.floor(h.zoneMin / 60), mins = h.zoneMin % 60;
     const rate = h.rating ? ['', 'meh', '', 'fine', '', 'great'][h.rating] : '';
-    return `<div class="night"><div><b>${day}</b><small>${G.bars[h.bar] ? G.bars[h.bar].name : ''}</small></div>${spark}<div class="nums"><b>${tally(h.drinks)}</b><small>${hrs ? hrs + 'h ' : ''}${mins}m in zone${rate ? ' · ' + rate : ''}</small></div></div>`;
-  }).join('') : '<p class="fine">None yet.</p>';
+    return `<div class="night" data-id="${h.id}"><div><b>${day}</b><small>${G.bars[h.bar] ? G.bars[h.bar].name : ''}</small></div>${spark}${armed === h.id ? '<button class="del">Delete</button>' : `<div class="nums"><b>${tally(h.drinks)}</b><small>${hrs ? hrs + 'h ' : ''}${mins}m in zone${rate ? ' · ' + rate : ''}</small></div>`}</div>`;
+  }).join('') : '<p class="fine">None yet.</p>') + (all.length > 3 ? `<button class="more rowBtn">${showAll ? 'Fewer' : `All ${all.length} nights`}</button>` : '');
 
   const p = st.profile;
   markSeg($('drawer').querySelector('[data-name=p-sex]'), p.sex);
@@ -798,20 +800,27 @@ function wire() {
 
   $('scrim').onclick = () => { if (Date.now() - sheetAt > 400) closeSheets(); }; // the opening tap's click arrives after the sheet
   $('logoBtn').onclick = () => openSheet('drawer');
-  $('tonightChip').onclick = () => openSheet('drawer');
+  $('tonightChip').onclick = () => G.nightOpen(st, Date.now()) ? openSheet('drawer') : startOnboard(NIGHT);
   $('infoBtn').onclick = () => { fillInfo(); openSheet('info'); };
 
   $$('.seg[data-name=meal], .seg[data-name=vibe]').forEach(seg => seg.addEventListener('click', e => {
     const v = e.target.closest('button')?.dataset.v; if (v == null) return;
     buzz(8); setTonight(seg.dataset.name, v);
   }));
-  $$('.miniBar').forEach(b => b.onclick = () => { setTheme(b.dataset.theme); st.prefs.barChosen = true; persist(); buzz(10); fillDrawer(); });
+  $$('.miniBar').forEach(b => b.onclick = () => { setTheme(b.dataset.theme); buzz(10); fillDrawer(); });
   $('endNight').onclick = async () => {
-    if (!st.session) return;
+    if (!G.nightOpen(st, Date.now())) return;
     if (!confirmEnd) { confirmEnd = true; buzz(10); fillDrawer(); return; }
     confirmEnd = false;
-    note = null; G.archive(st, an); await persist(); closeSheets(); refresh();
+    note = null; G.endNight(st, an); await persist(); closeSheets(); refresh();
   };
+  $('history').addEventListener('click', async e => {
+    if (e.target.closest('.more')) { showAll = !showAll; armed = null; fillDrawer(); return; }
+    const row = e.target.closest('.night'); if (!row) return;
+    const id = +row.dataset.id;
+    if (e.target.closest('.del')) { G.removeNight(st, id); armed = null; buzz(12); await persist(); fillDrawer(); return; }
+    armed = armed === id ? null : id; buzz(6); fillDrawer();
+  });
   $$('#drawer .seg[data-name^=p-]').forEach(seg => seg.addEventListener('click', async e => {
     const v = e.target.closest('button')?.dataset.v; if (v == null) return;
     st.profile[seg.dataset.name.slice(2)] = v; buzz(6); await persist(); refresh(); fillDrawer();
@@ -851,10 +860,10 @@ function wire() {
     if (val('rating') && val('hangover') && st.prefs.pendingCheck) {
       G.checkIn(st, st.prefs.pendingCheck, val('hangover'), val('rating'));
       await persist();
-      setTimeout(() => { $('checkin').hidden = true; refresh(); }, 350);
+      setTimeout(() => { $('checkin').hidden = true; refresh(); gate(true); }, 350);
     }
   }));
-  $('ciSkip').onclick = async () => { st.prefs.pendingCheck = null; $('checkin').hidden = true; await persist(); };
+  $('ciSkip').onclick = async () => { st.prefs.pendingCheck = null; $('checkin').hidden = true; await persist(); refresh(); gate(true); };
 
   wireOnboard();
 }
@@ -883,52 +892,73 @@ const HEIGHTS = []; for (let i = 54; i <= 84; i++) HEIGHTS.push(i); // inches
 const WEIGHTS = []; for (let w = 90; w <= 350; w += 5) WEIGHTS.push(w);
 const AGES = []; for (let a = 21; a <= 90; a++) AGES.push(a);
 const BUILD = { m: { inches: 72, lb: 150, age: 30 }, f: { inches: 64, lb: 140, age: 30 }, x: { inches: 68, lb: 145, age: 30 } };
-const STEPS = ['welcome', 'sex', 'build', 'quirks', 'tolerance', 'done'];
+const FIRST = ['welcome', 'usual', 'body', 'done', 'tonight'], NIGHT = ['welcome', 'tonight'];
 let ob = null, wheels = null;
 
-function startOnboard(barOnly = false) {
+function gate(resumed) {
+  if (!$('onboard').hidden || !$('checkin').hidden) return;
+  const d = G.due(st, Date.now());
+  if (d === 'setup') startOnboard(FIRST);
+  else if (d === 'checkin') showCheckIn();
+  else if (d === 'night' && resumed) startOnboard(NIGHT);
+}
+
+function startOnboard(steps) {
   const p = st.profile || {};
   ob = {
-    barOnly, i: 0,
+    steps, i: 0, bar: steps === FIRST ? null : theme(),
     sex: p.sex, freq: p.freq || 'weekly', flush: p.flush || 'no',
     inches: p.ft != null ? p.ft * 12 + p.inch : 68,
     lb: p.lb || 145, age: p.age || 30, builtByHand: p.ft != null, buzzN: p.buzzN || 3, farN: p.farN || 6,
   };
+  closeSheets();
   $('onboard').hidden = false;
   wheels = null;
   showStep();
 }
 
 function showStep() {
-  const name = STEPS[ob.i];
-  $$('#onboard .step').forEach(s => s.classList.toggle('on', s.dataset.step === name));
-  $('obProgress').style.width = `${ob.i / (STEPS.length - 1) * 100}%`;
-  $('obBack').style.visibility = ob.i > 0 ? 'visible' : 'hidden';
+  const name = ob.steps[ob.i], step = $('onboard').querySelector(`[data-step=${name}]`);
+  $$('#onboard .step').forEach(s => s.classList.toggle('on', s === step));
+  const first = ob.steps === FIRST, close = !first && ob.i === 0;
+  $('obProgress').style.width = `${ob.i / ob.steps.length * 100}%`;
+  $('obBack').style.visibility = ob.i > 0 || close ? 'visible' : 'hidden';
+  $('obBack').textContent = close ? '×' : '‹';
+  $('obBack').setAttribute('aria-label', close ? 'Close' : 'Back');
   $('onboard').querySelector('.progress').style.visibility = ob.i > 0 ? 'visible' : 'hidden';
-  $$('#onboard .choices').forEach(c => $$('button', c).forEach(b => b.classList.toggle('on', b.dataset.v === ob[c.dataset.name])));
-  if (name === 'welcome') $$('.barCard').forEach(b => b.classList.remove('on'));
-  if (name === 'build' && !wheels) {
-    wheels = {
+  if (name === 'welcome') {
+    $('barQ').textContent = first ? 'Pick your bar' : 'Tonight’s bar';
+    step.querySelector('.gh').hidden = !first;
+    $$('.barCard').forEach(b => b.classList.toggle('on', b.dataset.theme === ob.bar));
+    const nx = step.querySelector('.next');
+    nx.disabled = !ob.bar; nx.textContent = ob.bar ? `Into ${G.bars[ob.bar].name}` : 'Pick a bar';
+  }
+  if (name === 'body') {
+    markSeg(step.querySelector('[data-name=sex]'), ob.sex);
+    step.querySelector('.next').disabled = !ob.sex;
+    step.querySelector('.wheels').hidden = !ob.sex;
+    if (!wheels && ob.sex) wheels = {
       h: wheel($('wHeight'), HEIGHTS.map(i => `${Math.floor(i / 12)}′${i % 12}″`), Math.max(0, HEIGHTS.indexOf(ob.inches))),
       w: wheel($('wWeight'), WEIGHTS.map(String), Math.max(0, WEIGHTS.indexOf(Math.round(ob.lb / 5) * 5))),
       a: wheel($('wAge'), AGES.map(String), Math.max(0, AGES.indexOf(ob.age))),
     };
   }
-  if (name === 'quirks') ['freq', 'flush'].forEach(k => markSeg($('onboard').querySelector(`.seg[data-name=${k}]`), ob[k]));
-  if (name === 'tolerance') renderCounters();
+  if (name === 'usual') { ['freq', 'flush'].forEach(k => markSeg(step.querySelector(`.seg[data-name=${k}]`), ob[k])); renderCounters(); }
   if (name === 'done') renderZone();
+  if (name === 'tonight') {
+    if (first) st.profile = Object.assign(st.profile || {}, draftProfile());
+    refresh();
+  }
 }
 
 function readWheels() {
   if (!wheels) return;
-  ob.builtByHand = true;
   ob.inches = HEIGHTS[wheels.h.value]; ob.lb = WEIGHTS[wheels.w.value]; ob.age = AGES[wheels.a.value];
 }
 
 function go(d) {
-  if (ob.barOnly && d > 0) { $('onboard').hidden = true; refresh(); maybeCheckIn(); return; }
-  if (STEPS[ob.i] === 'build') readWheels();
-  ob.i = Math.max(0, Math.min(STEPS.length - 1, ob.i + d));
+  if (ob.steps[ob.i] === 'body') readWheels();
+  ob.i = Math.max(0, Math.min(ob.steps.length - 1, ob.i + d));
   showStep();
 }
 
@@ -957,26 +987,24 @@ function renderZone() {
 }
 
 function wireOnboard() {
-  $('obBack').onclick = () => go(-1);
+  $('obBack').onclick = async () => {
+    if (ob.i > 0) return go(-1);
+    $('onboard').hidden = true;
+    await reload(); refresh();
+  };
   $$('.barCard').forEach(b => b.addEventListener('click', () => {
-    setTheme(b.dataset.theme); st.prefs.barChosen = true; persist(); buzz(10);
-    $$('.barCard').forEach(x => x.classList.toggle('on', x === b));
-    setTimeout(() => go(1), 380);
+    ob.bar = b.dataset.theme; setTheme(ob.bar, false); buzz(10); showStep();
   }));
   $$('#onboard .next').forEach(b => b.onclick = () => go(1));
-  $$('#onboard .choices').forEach(c => c.addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    ob[c.dataset.name] = b.dataset.v; buzz(10);
-    if (c.dataset.name === 'sex' && !ob.builtByHand) {
-      Object.assign(ob, BUILD[b.dataset.v]); wheels = null;
-    }
-    $$('button', c).forEach(x => x.classList.toggle('on', x === b));
-    setTimeout(() => go(1), 220);
-  }));
-  $$('#onboard .seg').forEach(seg => seg.addEventListener('click', e => {
+  $$('#onboard .seg:not([data-name=meal]):not([data-name=vibe])').forEach(seg => seg.addEventListener('click', e => {
     const v = e.target.closest('button')?.dataset.v; if (v == null) return;
     ob[seg.dataset.name] = v; markSeg(seg, v); buzz(8);
+    if (seg.dataset.name === 'sex') {
+      if (!ob.builtByHand) { Object.assign(ob, BUILD[v]); wheels = null; }
+      showStep();
+    }
   }));
+  ['pointerdown', 'wheel'].forEach(ev => $$('#onboard .wheels').forEach(w => w.addEventListener(ev, () => { ob.builtByHand = true; })));
   $$('#onboard .counter').forEach(c => c.addEventListener('click', e => {
     const d = +(e.target.closest('button')?.dataset.d || 0); if (!d) return;
     const k = c.dataset.name;
@@ -985,17 +1013,17 @@ function wireOnboard() {
     buzz(8); renderCounters();
   }));
   $$('#onboard .finish').forEach(b => b.onclick = async () => {
-    st.profile = Object.assign(st.profile || {}, draftProfile());
+    if (ob.steps === FIRST) st.profile = Object.assign(st.profile || {}, draftProfile());
+    setTheme(ob.bar, false);
+    G.beginNight(st, Date.now());
     $('onboard').hidden = true;
-    await persist(); refresh();
+    buzz(15); await persist(); refresh();
   });
 }
 
 function dur(min) { const h = Math.floor(min / 60), m = min % 60; return h ? `${h}h ${pad(m)}m` : `${m}m`; }
-function maybeCheckIn() {
-  const id = st.prefs.pendingCheck; if (!id || st.session || !$('checkin').hidden || !$('onboard').hidden) return;
-  const h = st.history.find(x => x.id === id); if (!h) return;
-  if (Date.now() - h.end < 3 * 60 * MIN) return;
+function showCheckIn() {
+  const h = st.history.find(x => x.id === st.prefs.pendingCheck);
   const n = tally(h.drinks);
   $('ciSummary').innerHTML = `${n} drink${n === '1' ? '' : 's'} · peak ${G.bac(h.peak)}<br>${dur(h.zoneMin)} in the zone`;
   $$('#checkin .seg').forEach(s => { s.dataset.value = ''; $$('button', s).forEach(b => b.classList.remove('on')); });
