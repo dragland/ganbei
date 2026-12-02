@@ -9,7 +9,7 @@ if len(sys.argv) != 3:
     sys.exit(__doc__)
 HOST, PORT, CERT = sys.argv[1], 53317, os.path.abspath(os.path.expanduser(sys.argv[2]))
 # Anyone on the Wi-Fi can reach this server, so it serves only the app's own files.
-APP_FILE = re.compile(r"/(fonts/)?\w[\w-]*(\.[\w-]+)*\.(html|js|css|png|woff2|webmanifest)")
+APP_FILE = re.compile(r"/((fonts|bars)/)?\w[\w-]*(\.[\w-]+)*\.(html|js|css|png|woff2|webmanifest)")
 
 class H(http.server.SimpleHTTPRequestHandler):
     timeout = 15  # drops a client that goes silent; a slow trickle can still hold a thread

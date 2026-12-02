@@ -1,0 +1,98 @@
+@font-face{font-family:'Bodoni Moda';font-weight:400 600;font-display:swap;src:url(../fonts/BodoniModa.woff2) format('woff2')}
+@font-face{font-family:'Bodoni Moda';font-style:italic;font-weight:400 600;font-display:swap;src:url(../fonts/BodoniModa-italic.woff2) format('woff2')}
+[data-theme=noir] {
+  --bg-solid: #0d0809;
+  --bg: radial-gradient(70% 34% at 50% 0%, rgba(214,150,96,.085), transparent 72%), radial-gradient(140% 70% at 50% 118%, rgba(88,14,28,.34), transparent 62%);
+  --ink: #eadccb;
+  --muted: #9c8780;
+  --line: #2c1b1d;
+  --chip-line: #47292d;
+  --accent: #c43447;
+  --zone: #e8b46c;
+  --band: #c9a9a0;
+  --ceil: #ec6f3a;
+  --sheet-bg: #130b0d;
+  --sel-bg: #26101a;
+  --sel-ink: #eadccb;
+  --sel-shadow: inset 0 -2px 0 #c43447;
+  --sel-line: rgba(196,52,71,.6);
+  --pour-bg: #6c1321;
+  --pour-ink: #f1e4d3;
+  --pour-shadow: inset 0 0 0 3px #6c1321, inset 0 0 0 4px rgba(234,220,203,.26);
+  --pour-text-shadow: 0 -1px 0 rgba(0,0,0,.35);
+  --pour-font: 'Bodoni Moda', Georgia, serif;
+  --pour-size: 21px;
+  --emboss-light: rgba(255,225,200,.07);
+  --emboss-dark: rgba(0,0,0,.8);
+  --grain: .08;
+  --radius: 2px;
+  --radius-lg: 2px;
+  --sheet-radius: 4px;
+  --display-font: 'Bodoni Moda', Georgia, serif;
+  --num-font: 'Bodoni Moda', Georgia, serif;
+  --body-font: 'Bodoni Moda', Georgia, serif;
+  --sub-font: 'Bodoni Moda', Georgia, serif;
+  --caps-font: 'Bodoni Moda', Georgia, serif;
+  --control-font: 'Bodoni Moda', Georgia, serif;
+  --choice-font: 'Bodoni Moda', Georgia, serif;
+  --chart-font: 'Bodoni Moda', serif;
+  --mark-font: 'Mark Serif', 'Noto Serif CJK SC', serif;
+  --mark-weight: 600;
+  --mark-size: 21px;
+  --mark-color: #eadccb;
+  --body-size: 15.5px;
+  --caps-size: 10.5px;
+  --caps-track: .3em;
+  --big-size: 66px;
+  --word-size: 48px;
+  --sub-size: 15px;
+  --sub-lg: 16px;
+  --control-size: 14px;
+  --choice-size: 19px;
+  --strip-size: 11.5px;
+  --strip-track: .03em;
+  --h2-size: 30px;
+  --hero-size: 84px;
+  --zone-size: 36px;
+  --wheel-size: 21px;
+  --you-size: 21px;
+  --info-size: 14.5px;
+  --item-title: 17px;
+  --zone-label: 500 12px 'Bodoni Moda', serif;
+  --medal-radius: 50%; --medal-line: #c43447; --medal-ink: #eadccb;
+  --medal-shadow: inset 0 0 0 3px #130b0d, inset 0 0 0 4px rgba(196,52,71,.45), 0 6px 16px rgba(0,0,0,.5);
+  --card-solid: #110a0b;
+  --pick-bg: #0e0809; --pick-line: #33191d; --pick-ring: rgba(196,52,71,.3); --pick-radius: 2px;
+  --art-candle: #ecb278; --art-ember: #c86e50; --art-wine: #961e32; --art-skull: #7d1727;
+}
+[data-theme=noir] { font-variation-settings: 'opsz' 7; }
+:root[data-theme=noir] .mark::after { content: ''; display: inline-block; width: 5px; height: 5px; background: #c43447; transform: rotate(45deg); margin-left: 10px; vertical-align: middle; position: relative; top: -1px; }
+:root[data-theme=noir] .drawerHead .mark::after { display: none; }
+:root[data-theme=noir] .barName { font-size: 9.5px; letter-spacing: .16em; }
+:root[data-theme=noir] .stateBig { font-weight: 400; font-variation-settings: 'opsz' 22; }
+:root[data-theme=noir] .stateBig small { font-style: italic; letter-spacing: 0; margin-left: .16em; }
+:root[data-theme=noir] .stateBig.word { font-style: italic; font-weight: 500; font-variation-settings: 'opsz' 18; }
+:root[data-theme=noir] body[data-state=go] .stateBig { color: #dc4a5e; }
+:root[data-theme=noir] .stateSub, :root[data-theme=noir] .sub { font-style: italic; }
+:root[data-theme=noir] .primary { font-style: italic; font-weight: 500; letter-spacing: .01em; }
+:root[data-theme=noir] .sheet h3 { font-style: italic; font-weight: 500; font-size: 24px; }
+:root[data-theme=noir] .step h2 { font-style: italic; }
+:root[data-theme=noir] .zoneSummary { font-style: italic; }
+:root[data-theme=noir] .seg button { letter-spacing: .02em; }
+:root[data-theme=noir] .wheelItem.sel { color: var(--ink); }
+:root[data-theme=noir] .counter b, :root[data-theme=noir] .youGrid b { font-weight: 400; }
+:root[data-theme=noir] .infoItem b { font-style: italic; font-weight: 500; }
+:root[data-theme=noir] .ciSummary { font-style: italic; font-size: 18px; }
+:root[data-theme=noir] .feelChoices b { font-style: italic; font-weight: 500; font-size: 19px; }
+:root[data-theme=noir] .night b { font-weight: 500; font-size: 15.5px; }
+:root[data-theme=noir] .fine, :root[data-theme=noir] .youGrid small { font-size: 11.5px; letter-spacing: .02em; }
+:root[data-theme=noir] .drinkStrip button span { font-style: italic; }
+:root[data-theme=noir] .heroMark { color: var(--ink); }
+:root[data-theme=noir] .heroMark::after { content: ''; display: block; width: 6px; height: 6px; margin: 26px auto 0; background: #c43447; transform: rotate(45deg); }
+:root[data-theme=noir] .counter b, :root[data-theme=noir] .youGrid b, :root[data-theme=noir] .wheelItem, :root[data-theme=noir] .tonightChip, :root[data-theme=noir] .ghostbtn.info { font-variation-settings: normal; }
+:root[data-theme=noir] .step h2, :root[data-theme=noir] .sheet h3, :root[data-theme=noir] .primary, :root[data-theme=noir] .zoneSummary { font-variation-settings: 'opsz' 16; }
+:root[data-theme=noir] .counter button, :root[data-theme=noir] .stepRow button { font-variation-settings: 'opsz' 6; font-weight: 600; }
+.barCard[data-theme=noir] b, .miniBar[data-theme=noir] b { font-family: 'Bodoni Moda', serif; font-style: italic; font-weight: 400; font-size: 19px; letter-spacing: .01em; color: #eadccb; line-height: 1.2; }
+.miniBar[data-theme=noir] b { font-size: 17px; text-transform: none; }
+.barCard[data-theme=noir] .skull { fill: #5f0f1c; fill-rule: evenodd; stroke: #c43447; stroke-width: .95; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.barCard[data-theme=noir] .teeth { stroke: #0e0809; stroke-width: .8; vector-effect: non-scaling-stroke; }
