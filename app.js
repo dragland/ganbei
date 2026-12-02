@@ -388,7 +388,7 @@ function draw() {
   c.beginPath(); c.moveTo(0, plotB + .5); c.lineTo(W, plotB + .5); c.stroke();
   const marks = [];
   (st.session ? st.session.drinks : []).forEach(d => { if (d.start >= x0) marks.push({ x: X(d.start), type: d.type, d }); });
-  rounds.forEach(t => { if (t <= x1) marks.push({ x: X(t), type: st.prefs.lastType, planned: true }); });
+  rounds.forEach(t => { if (t <= x1) marks.push({ x: X(t), type: fut ? explore.type : st.prefs.lastType, planned: true }); });
   const groups = [];
   marks.sort((a, z) => a.x - z.x).forEach(m => {
     const g = groups[groups.length - 1], placing = m.d && m.d.placing;
@@ -489,7 +489,7 @@ function exploreAt(x, type) {
     else if (an.med >= b.floor && res.dipBefore < b.floor) verdict = '<span class="meh">you’d dip below first</span>';
     else if (res.peak < b.floor) verdict = '<span class="meh">won’t reach the zone</span>';
     else verdict = '<span class="good">rides the zone</span>';
-    explore = { t, past: false, res, text: `${verdict} · peaks ${G.hm(res.tPeak)}` };
+    explore = { t, past: false, res, type: type || st.prefs.lastType, text: `${verdict} · peaks ${G.hm(res.tPeak)}` };
   }
 }
 
@@ -523,6 +523,7 @@ function placeMove(cx, cy) {
       const el = document.createElement('div'); el.className = 'dragGlyph'; el.innerHTML = svg(GLYPH[place.type]);
       document.body.appendChild(el); place.el = el;
       if (place.btn) place.btn.classList.add('lifted');
+      $$('.drinkStrip button').forEach(b => b.classList.toggle('on', b.dataset.type === place.type));
     }
   }
   if (place.el) { place.el.style.left = `${Math.max(26, Math.min(innerWidth - 26, cx))}px`; place.el.style.top = `${cy}px`; }
@@ -548,7 +549,7 @@ function placeMove(cx, cy) {
     hero(); draw(); return;
   }
   explore = null; place.on = true;
-  const trial = { ...st, prefs: { ...st.prefs }, session: st.session && JSON.parse(JSON.stringify(st.session)) };
+  const trial = { ...st, prefs: { ...st.prefs, lastType: place.drink ? st.prefs.lastType : place.type }, session: st.session && JSON.parse(JSON.stringify(st.session)) };
   if (place.drink) {
     const d = G.moveDrink(trial, place.drink.id, t, now); if (d) d.placing = true;
   } else {
