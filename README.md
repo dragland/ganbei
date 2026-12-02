@@ -2,6 +2,8 @@
 
 Paces a night out: log your drinks, watch the curve, know when the next round lands.
 
+**Live:** [ganbei.davy.computer](https://ganbei.davy.computer)
+
 <div align="center">
   <img src="docs/backfill.gif" width="45%" />
   <img src="docs/ahead.gif" width="45%" />
