@@ -21,5 +21,7 @@ A static PWA with no build step and no backend. State lives in IndexedDB on the 
 - A bar changes only the skin. The layout, where each control sits, and the header's right side stay the same in every bar.
 - A new font's notice goes in `fonts/OFL.txt`. A subset of a font with a Reserved Font Name gets a new name (`Ganbei Josefin`, `Ganbei Marcellus`).
 - Drinks change only through `core.js` (`addDrink`, `insertDrink`, `moveDrink`, `removeDrink`), which keeps at most one glass open.
+- A night starts and ends only through `core.js` (`beginNight`, `endNight`). `due` decides what shows before the main screen.
+- The app offers a new night only when it opens or comes back to the front, never from the timed refresh, or it covers a check-in that comes due.
 - Keys and certificates never go in the repo; `.gitignore` blocks them.
 - `node --test tests/` passes before a change lands.

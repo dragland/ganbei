@@ -541,8 +541,35 @@ function archive(st, an) {
   };
   st.history.push(sum);
   st.prefs.pendingCheck = sum.id;
+  st.prefs.nightAt = null;
   st.session = null;
   return sum;
+}
+
+function removeNight(st, id) {
+  st.history = st.history.filter(h => h.id !== id);
+  if (st.prefs.pendingCheck === id) st.prefs.pendingCheck = null;
+}
+
+function nightOpen(st, now) {
+  return !!st.session || (st.prefs.nightAt != null && now - st.prefs.nightAt < 8 * HOUR);
+}
+
+function beginNight(st, now) { st.prefs.nightAt = now; }
+
+function endNight(st, an) {
+  if (st.session) return archive(st, an);
+  st.prefs.nightAt = null;
+  return null;
+}
+
+// Returns what the app shows before the main screen: 'setup', 'checkin', 'night' or null.
+function due(st, now) {
+  if (!st.profile) return 'setup';
+  if (nightOpen(st, now)) return null;
+  const h = st.prefs.pendingCheck && st.history.find(x => x.id === st.prefs.pendingCheck);
+  if (h && now - h.end >= 3 * HOUR) return 'checkin';
+  return 'night';
 }
 
 function rollover(st, now) {
@@ -604,6 +631,6 @@ async function notify(reg, st, now, an) {
 
 root.Ganbei = {
   MIN, SOON, DRINKS, ORDER, BARS, bars, PLAN_MIN, load, save, onSaved, analyze, tonight, pour, addDrink, insertDrink, moveDrink, removeDrink, finishActive,
-  recordFeel, archive, rollover, checkIn, notify, notifText, band, clampZone, hm, bac, feelLevel, personal, drinksDeep,
+  recordFeel, archive, removeNight, nightOpen, beginNight, endNight, due, rollover, checkIn, notify, notifText, band, clampZone, hm, bac, feelLevel, personal, drinksDeep,
 };
 })(typeof self !== 'undefined' ? self : this);

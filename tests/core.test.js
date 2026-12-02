@@ -218,3 +218,80 @@ test('dragging a different glass into the future previews the plan that dropping
   st.prefs.lastType = 'beer'; st.session.nextAt = t;
   assert.deepEqual(G.analyze(st, NOW).plan.slice(1), preview);
 });
+
+test('a night started with no drink stays open for 8 hours', () => {
+  const st = fresh();
+  G.beginNight(st, NOW);
+  assert.equal(G.nightOpen(st, NOW + 8 * H - 1), true);
+  assert.equal(G.nightOpen(st, NOW + 8 * H), false);
+});
+
+test('a night with drinks is open however long ago it was started', () => {
+  const st = fresh();
+  G.beginNight(st, NOW - 10 * H);
+  G.addDrink(st, 'beer', NOW);
+  assert.equal(G.nightOpen(st, NOW + M), true);
+});
+
+test('ending a night closes it, with or without drinks', () => {
+  const empty = fresh();
+  G.beginNight(empty, NOW);
+  assert.equal(G.endNight(empty, null), null);
+  assert.equal(G.nightOpen(empty, NOW + M), false);
+
+  const st = fresh();
+  G.beginNight(st, NOW);
+  G.addDrink(st, 'beer', NOW + M);
+  assert.ok(G.endNight(st, G.analyze(st, NOW + H)));
+  assert.equal(G.nightOpen(st, NOW + H), false);
+  assert.equal(st.history.length, 1);
+});
+
+test('a night the app files on its own is closed too', () => {
+  const st = fresh();
+  G.beginNight(st, NOW);
+  G.addDrink(st, 'beer', NOW);
+  assert.ok(G.rollover(st, NOW + 6 * H));
+  assert.equal(G.nightOpen(st, NOW + 6 * H), false);
+});
+
+test('last night is checked in before a new night is offered, once it is 3 hours over', () => {
+  const st = fresh();
+  st.profile = null;
+  assert.equal(G.due(st, NOW), 'setup');
+  st.profile = profile();
+  G.addDrink(st, 'beer', NOW);
+  assert.equal(G.due(st, NOW + M), null);
+  const h = G.endNight(st, G.analyze(st, NOW + H));
+  assert.equal(G.due(st, h.end + M), 'night');
+  assert.equal(G.due(st, h.end + 3 * H), 'checkin');
+  G.checkIn(st, h.id, 1, 5);
+  assert.equal(G.due(st, h.end + 3 * H), 'night');
+});
+
+test('a night started before any drink holds off last night’s check-in', () => {
+  const st = fresh();
+  G.addDrink(st, 'beer', NOW);
+  const h = G.archive(st, G.analyze(st, NOW + H));
+  G.beginNight(st, h.end + 4 * H);
+  assert.equal(G.due(st, h.end + 5 * H), null);
+});
+
+test('a check-in for a night that is gone offers a new night', () => {
+  const st = fresh();
+  st.prefs.pendingCheck = 12345;
+  assert.equal(G.due(st, NOW), 'night');
+});
+
+test('deleting a night leaves the others and their check-in alone', () => {
+  const st = fresh();
+  G.addDrink(st, 'beer', NOW - 30 * H);
+  const a = G.archive(st, G.analyze(st, NOW - 26 * H));
+  G.addDrink(st, 'wine', NOW);
+  const b = G.archive(st, G.analyze(st, NOW + 4 * H));
+  G.removeNight(st, a.id);
+  assert.deepEqual(st.history.map(h => h.id), [b.id]);
+  assert.equal(st.prefs.pendingCheck, b.id);
+  G.removeNight(st, b.id);
+  assert.equal(st.prefs.pendingCheck, null);
+});
