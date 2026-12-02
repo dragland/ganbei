@@ -4,7 +4,7 @@
 Paces a night out: log your drinks, watch the curve, know when the next round lands.
 
 <div align="center">
-  <img src="docs/ahead.gif" width="23%" />
+  <img src="docs/orchid.gif" width="23%" />
   <img src="docs/backfill.gif" width="23%" />
   <img src="docs/deco.png" width="23%" />
   <img src="docs/noir.png" width="23%" />
