@@ -1,8 +1,7 @@
 # 🥂 干杯 Ganbei
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Bottoms%20Up-D4A017?style=for-the-badge&logoColor=white)](https://ganbei.davy.computer)
 
 Paces a night out: log your drinks, watch the curve, know when the next round lands.
-
-**Live:** [ganbei.davy.computer](https://ganbei.davy.computer)
 
 <div align="center">
   <img src="docs/backfill.gif" width="45%" />
