@@ -1,4 +1,4 @@
-// Before first paint: the saved bar, or the first, on <html>, and its colour on the browser's chrome.
+// Runs before first paint, so the page never shows another bar's colours first.
 {
 let t; try { t = localStorage.getItem('ganbei-theme'); } catch (e) {}
 const r = document.documentElement;

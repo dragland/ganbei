@@ -14,7 +14,7 @@ const DRINKS = {
   wine:     { label: 'Wine',     g: 14.2, dur: 30 },                // 5 oz at 12%
 };
 const ORDER = ['beer', 'wine', 'cocktail', 'shot', 'baijiu', 'soju'];
-// The bars in picker order, the first the default. Each is bars/<id>.css and bars/<id>.js, which fills bars[<id>].
+// The bars in picker order; the first is the default.
 const BARS = ['tiki', 'space', 'deco', 'noir'], bars = {};
 const N_PARTICLES = 160;
 const KM = 0.01;           // Michaelis-Menten constant, g/dL

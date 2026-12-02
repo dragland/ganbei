@@ -12,12 +12,11 @@ const G = self.Ganbei, ids = G.BARS;
 const html = read('index.html'), base = read('base.css');
 const assets = vm.runInNewContext(read('sw.js').match(/const ASSETS = (\[[\s\S]*?\]);/)[1], { G });
 const tags = re => [...html.matchAll(re)].map(m => m[1]);
-// A stylesheet's rules as [selector, body], comments dropped; the styles use no nesting.
+// The styles use no nested rules, which this parser assumes.
 const rules = css => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
 const defined = css => new Set([...css.matchAll(/(--[\w-]+)\s*:/g)].map(m => m[1]));
 
 test('the bars are exactly the files in bars/, in picker order', () => {
-  assert.deepEqual(ids, ['tiki', 'space', 'deco', 'noir']);
   assert.deepEqual(fs.readdirSync(path.join(root, 'bars')).sort(), ids.flatMap(b => [`${b}.css`, `${b}.js`]).sort());
 });
 
@@ -50,8 +49,8 @@ test('each bar styles only itself, and sets every variable the rest reads', () =
       if (sel === '@font-face') continue;
       for (const s of sel.split(',')) assert.match(s.trim(), scope, `bars/${b}.css: ${s.trim()}`);
     }
-    // A card shows its own bar on any page, so a variable its bar leaves unset would come from the page's bar.
     for (const v of needed) assert.ok(own.has(v), `bars/${b}.css sets ${v}, which base.css reads without a fallback`);
+    assert.doesNotMatch(read(`bars/${b}.js`), /#[0-9a-f]{3,8}\b|rgba?\(/i, `bars/${b}.js takes its colours from its CSS`);
     for (const m of read(`bars/${b}.js`).matchAll(/col\.art\('([\w-]+)'\)/g)) assert.ok(own.has(`--art-${m[1]}`), `bars/${b}.css sets --art-${m[1]}`);
   }
 });

@@ -4,22 +4,22 @@ A static PWA with no build step and no backend. State lives in IndexedDB on the 
 
 ## Layout
 
-- `core.js`: the model, storage, cross-tab sync, notification text and `BARS`, the bar ids in picker order. Loaded by both the page and the service worker (`importScripts`), so no DOM and no modules.
-- `theme.js`: puts the saved bar on `<html data-theme>` and its colour on `theme-color` before first paint.
-- `app.js`: the screen, the chart and every drag; it builds the picker cards and drawer chips from the bars.
+- `core.js`: the model, storage, cross-tab sync and notification text. The service worker loads it too (`importScripts`), so it has no DOM and no modules.
+- `app.js`: the screen, the chart and every drag.
 - `sw.js`: offline cache and the notification's buttons.
-- `base.css`: layout, styled from the bar's variables. `fonts.css`: the fonts more than one bar uses.
-- `bars/<id>.css`: a bar's fonts and variables on `[data-theme=<id>]`, its overrides under `:root[data-theme=<id>]`, and its card and chip under `.barCard[data-theme=<id>]` and `.miniBar[data-theme=<id>]`. All bars load at once; cards and chips carry their own `data-theme`.
-- `bars/<id>.js`: fills `Ganbei.bars[<id>]` with the bar's name, words, card emblem and chart drawing; the contract is above `BAR` in `app.js`.
-- `tests/`: model tests, and a check that every bar is loaded, registered, scoped and precached.
+- `bars/<id>.css` and `bars/<id>.js`: one bar each. The contract for `bars/<id>.js` sits above `BAR` in `app.js`.
 - `docs/`: the README's GIFs and stills.
 
 ## Rules
 
-- A new file the app loads goes into `ASSETS` in `sw.js`, and `CACHE` gets bumped; one missing asset fails the whole install.
+- A new file the app loads goes into `ASSETS` in `sw.js`, and `CACHE` gets bumped. One missing asset fails the whole install.
 - A new state needs words in `hero()` and `notifText()`, and in every `bars/<id>.js` if it is bar-specific.
-- A new bar is `bars/<id>.css` and `bars/<id>.js` plus its id in `BARS` in `core.js`, and its `<link>` and `<script>` in `index.html`; `ASSETS` follows `BARS`. Its colours, art colours included (`--art-<name>`), live in its CSS, so it sets every variable `base.css` reads.
-- A new font's notice goes in `fonts/OFL.txt`; a subset of a font with a Reserved Font Name gets renamed (`Ganbei Josefin`, `Ganbei Marcellus`).
+- A new bar is its two files, its id in `BARS` in `core.js`, its `<link>` and `<script>` in `index.html`, and a `CACHE` bump. `ASSETS` takes the bar files from `BARS`, so don't list them; a duplicate entry fails the install.
+- Every bar's stylesheet loads at once. A bar puts its variables on `[data-theme=<id>]`, its page overrides under `:root[data-theme=<id>]`, and its card and chip under `.barCard[data-theme=<id>]` and `.miniBar[data-theme=<id>]`.
+- A card or chip shows its own bar under any page, so each bar sets every variable `base.css` reads without a fallback. Its colours, art included (`--art-<name>`, read with `col.art`), live in its CSS.
+- `tests/bars.test.js` checks the registration, load order, scoping, variables and precaching.
+- A bar changes only the skin. The layout, where each control sits, and the header's right side stay the same in every bar.
+- A new font's notice goes in `fonts/OFL.txt`. A subset of a font with a Reserved Font Name gets a new name (`Ganbei Josefin`, `Ganbei Marcellus`).
 - Drinks change only through `core.js` (`addDrink`, `insertDrink`, `moveDrink`, `removeDrink`), which keeps at most one glass open.
 - Keys and certificates never go in the repo; `.gitignore` blocks them.
 - `node --test tests/` passes before a change lands.

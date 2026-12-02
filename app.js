@@ -26,11 +26,14 @@ let view = 0, pan = null, panAt = 0; // view: ms scrolled back from live
 let cap = null, capLast = 0;
 const CAP = { text: 'how’s it feel?', type: 60, hold: 7000, fade: 700, every: 10 * MIN };
 const theme = () => st.prefs.theme;
-// bars/<id>.js fills Ganbei.bars[id]: name; its words go, done, coast, zone, vibes and optional pre (before a countdown);
-// emblem, the picker card's art in an 80x56 SVG; and its hand on the chart. scenery: behind everything; past: texture under
-// the drunk curve, clipped to it, fadeX already fades toward now; rider: the mark at the curve's tip, already translated there, given its slope;
-// voice: the canvas font for the chart's words (tally, hold line, rider tag, spoken prompt); voiceDy: the prompt's baseline nudge.
-// col carries the bar's colours and fonts from its CSS, alpha(colour, a), and art(name) for its --art-<name> colours.
+// A bar file fills Ganbei.bars[id] with:
+//   name, and the words go, done, coast, zone, vibes, and pre (optional, shown before a countdown);
+//   emblem, the picker card's art inside an 80x56 SVG;
+//   scenery(c, W, plotT, plotB, Y, band, col), drawn behind everything;
+//   past(c, xn, plotT, plotB, fadeX, col), drawn under the drunk curve and clipped to it; fadeX already fades toward now;
+//   rider(c, ghost, col, slope), the mark at the curve's tip, with the canvas already translated there;
+//   voice(t, s, col), the canvas font for the chart's words, and voiceDy, which nudges the spoken prompt's baseline.
+// col holds the bar's colours and fonts from its CSS, alpha(colour, a), and art(name) for its --art-<name> colours.
 const BAR = () => G.bars[theme()] || G.bars[G.BARS[0]];
 const persist = () => G.save(st);
 const unpin = () => { if (st.session) st.session.nextAt = null; };
@@ -96,7 +99,7 @@ function pushNotif(now) {
   G.notify(reg, st, now, an);
 }
 
-// The bar name shows whole or not at all. Measuring forces layout, so it runs only when the inputs could have changed it.
+// The bar name shows whole or not at all. Reading a width forces a layout, so this measures only when an input to the fit has changed.
 let fitKey = '';
 function fitName() {
   const bn = $('barName'), key = [innerWidth, bn.textContent, $('tonightChip').textContent, $('tonightChip').hidden, document.documentElement.dataset.theme, document.fonts.size, document.fonts.status].join('|');
@@ -238,7 +241,6 @@ function ask(text = CAP.text, still = feelDue) {
 function cssVar(n) { return getComputedStyle(document.body).getPropertyValue(n).trim(); }
 function rgb(c) { const n = parseInt(c.length === 4 ? c.slice(1).replace(/./g, '$&$&') : c.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
 function alpha(c, a) { return c.startsWith('#') ? `rgba(${rgb(c)},${a})` : c; }
-// a tinted toward b by t, opaque: the paper under a wash, for halos that must not show through.
 function mix(a, b, t) {
   if (!a.startsWith('#') || !b.startsWith('#')) return a;
   const y = rgb(b);
@@ -710,7 +712,6 @@ function setTheme(t, save = true) {
   fitKey = ''; if (an) { render(); draw(); }
 }
 
-// Each card and chip carries its own bar's data-theme.
 function buildBars() {
   $('bars').innerHTML = G.BARS.map(t => `<button class="barCard" data-theme="${t}"><svg class="barArt" viewBox="0 0 80 56">${G.bars[t].emblem}</svg><b>${G.bars[t].name}</b></button>`).join('');
   $('miniBars').innerHTML = G.BARS.map(t => `<button class="miniBar" data-theme="${t}"><b>${G.bars[t].name}</b></button>`).join('');

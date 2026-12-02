@@ -121,7 +121,7 @@ footer { flex: none; padding: 10px 0 calc(12px + env(safe-area-inset-bottom)); d
 .miniBars { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .miniBar { height: 64px; display: grid; place-items: center; padding: 0 8px; }
 .miniBar b { font-weight: 400; }
-/* Each card and chip carries its own bar's data-theme, so it wears that bar's colours whichever bar is on. */
+/* A card or chip carries its own bar's data-theme, so it shows that bar's colours under any page. */
 .barCard, .miniBar { background: var(--pick-bg); color: var(--ink); border: 1px solid var(--pick-line); border-radius: var(--pick-radius);
   box-shadow: inset 0 0 0 4px var(--pick-bg), inset 0 0 0 5px var(--pick-ring); }
 .barCard.on, .miniBar.on { border-color: var(--accent); }
