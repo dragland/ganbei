@@ -1,5 +1,5 @@
 # 🥂 干杯 Ganbei
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-Cheers-D4A017?style=for-the-badge&logoColor=white)](https://ganbei.davy.computer)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Cheers-4CAF50?style=for-the-badge&logoColor=white)](https://ganbei.davy.computer)
 
 Paces a night out: log your drinks, watch the curve, know when the next round lands.
 
