@@ -572,18 +572,18 @@ function bac(x) { return x.toFixed(3).replace(/^0/, ''); }
 
 function notifText(an) {
   const arrow = an.slope > 0.004 ? '↗' : an.slope < -0.004 ? '↘' : '→';
-  const body = `${an.feel} · BAC ~${bac(an.med)} ${arrow}`;
-  switch (an.state) {
-    case 'wait': return { title: `Next round at ${hm(an.tNext)}`, body };
-    case 'go': return { title: 'Next round: pour whenever · 干杯', body };
+  const body = (() => { switch (an.state) {
+    case 'wait': return `Next round at ${hm(an.tNext)}`;
+    case 'go': return 'Next round: pour whenever · 干杯';
     case 'sip': return an.sip.onPace
-      ? { title: an.tNext ? `Sipping · next round ${hm(an.tNext)}` : `Sipping · finish by ${hm(an.sip.defaultEnd)}`, body }
-      : { title: an.sip.finish ? `Easy · make it last till ${hm(an.sip.finish)}` : 'Set it down for a bit', body };
-    case 'ease': return { title: an.tNext ? `Water till ${hm(an.tNext)}` : 'Ease off · water for a while', body };
-    case 'coast': return { title: 'You’re set for now', body };
-    case 'smaller': return { title: 'Next round: a smaller glass', body };
-    default: return null;
-  }
+      ? (an.tNext ? `Sipping · next round ${hm(an.tNext)}` : `Sipping · finish by ${hm(an.sip.defaultEnd)}`)
+      : (an.sip.finish ? `Easy · make it last till ${hm(an.sip.finish)}` : 'Set it down for a bit');
+    case 'ease': return an.tNext ? `Water till ${hm(an.tNext)}` : 'Ease off · water for a while';
+    case 'coast': return 'You’re set for now';
+    case 'smaller': return 'Next round: a smaller glass';
+  } })();
+  // Android's collapsed shade and lock screen show the body, so the next round goes there.
+  return body ? { title: `${an.feel} · BAC ~${bac(an.med)} ${arrow}`, body } : null;
 }
 
 async function notify(reg, st, now, an) {

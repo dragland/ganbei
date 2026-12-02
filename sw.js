@@ -1,6 +1,6 @@
 importScripts('core.js');
 const G = self.Ganbei;
-const CACHE = 'ganbei-v66';
+const CACHE = 'ganbei-v67';
 const ASSETS = ['./', 'index.html', 'theme.js', 'app.js', 'core.js', 'base.css', 'fonts.css', ...G.BARS.flatMap(b => [`bars/${b}.css`, `bars/${b}.js`]),
   'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'badge-96.png',
   'fonts/Inter.woff2', 'fonts/Josefin.woff2', 'fonts/mark-serif.woff2', 'fonts/Cormorant.woff2', 'fonts/Cormorant-italic.woff2', 'fonts/Michroma.woff2', 'fonts/mark-sans.woff2',
