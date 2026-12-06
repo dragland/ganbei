@@ -613,13 +613,20 @@ function notifText(an) {
   return body ? { title: `${an.feel} · BAC ~${bac(an.med)} ${arrow}`, body } : null;
 }
 
-async function notify(reg, st, now, an) {
+// iOS ignores `tag` and stacks every notification, so the old ones are closed by hand, unfiltered, before the new one shows.
+// Calls run one at a time, or two quick refreshes each miss the other's notification.
+let notifying = Promise.resolve();
+function notify(reg, st, now, an) {
+  notifying = notifying.then(() => showNotif(reg, st, now, an)).catch(() => {});
+  return notifying;
+}
+async function showNotif(reg, st, now, an) {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-  const old = await reg.getNotifications({ tag: 'ganbei' });
-  if (!st.profile || !st.session) { old.forEach(n => n.close()); return; }
+  (await reg.getNotifications()).forEach(n => n.close());
+  if (!st.profile || !st.session) return;
   an = an || analyze(st, now);
   const txt = notifText(an);
-  if (!txt) { old.forEach(n => n.close()); return; }
+  if (!txt) return;
   const actions = [];
   if (an.active) actions.push({ action: 'done', title: `Done with ${DRINKS[an.active.type].label.toLowerCase()}` });
   actions.push({ action: 'drink', title: `+1 ${DRINKS[st.prefs.lastType].label}` });
