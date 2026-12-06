@@ -613,20 +613,33 @@ function notifText(an) {
   return body ? { title: `${an.feel} · BAC ~${bac(an.med)} ${arrow}`, body } : null;
 }
 
-async function notify(reg, st, now, an) {
+// iOS ignores `tag` (https://bugs.webkit.org/show_bug.cgi?id=258922), so older notifications are closed by hand.
+// WebKit refuses close() on one under 30 s old (https://github.com/WebKit/WebKit/pull/65495), so those are swept again after.
+const CLOSE_AFTER = 31000;
+let notifying = Promise.resolve(), lastAt = 0;
+function notify(reg, st, now, an) {
+  return notifying = notifying.then(() => showNotif(reg, st, now, an)).catch(e => console.warn('notify', e));
+}
+async function showNotif(reg, st, now, an) {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-  const old = await reg.getNotifications({ tag: 'ganbei' });
-  if (!st.profile || !st.session) { old.forEach(n => n.close()); return; }
-  an = an || analyze(st, now);
-  const txt = notifText(an);
-  if (!txt) { old.forEach(n => n.close()); return; }
-  const actions = [];
-  if (an.active) actions.push({ action: 'done', title: `Done with ${DRINKS[an.active.type].label.toLowerCase()}` });
-  actions.push({ action: 'drink', title: `+1 ${DRINKS[st.prefs.lastType].label}` });
-  await reg.showNotification(txt.title, {
-    body: txt.body, tag: 'ganbei', renotify: false, silent: true,
-    icon: 'icon-192.png', badge: 'badge-96.png', actions, timestamp: now,
-  });
+  const at = lastAt = Math.max(Date.now(), lastAt + 1);
+  an = st.profile && st.session && (an || analyze(st, now));
+  const txt = an && notifText(an);
+  if (txt) {
+    const actions = [];
+    if (an.active) actions.push({ action: 'done', title: `Done with ${DRINKS[an.active.type].label.toLowerCase()}` });
+    actions.push({ action: 'drink', title: `+1 ${DRINKS[st.prefs.lastType].label}` });
+    await reg.showNotification(txt.title, {
+      body: txt.body, tag: 'ganbei', renotify: false, silent: true,
+      icon: 'icon-192.png', badge: 'badge-96.png', actions, timestamp: now, data: { at },
+    });
+  }
+  if (await closeOlder(reg, at)) setTimeout(() => closeOlder(reg, at).catch(e => console.warn('notify', e)), CLOSE_AFTER);
+}
+async function closeOlder(reg, at) {
+  const older = (await reg.getNotifications()).filter(n => !(n.data && n.data.at >= at));
+  older.forEach(n => n.close());
+  return older.length > 0;
 }
 
 root.Ganbei = {

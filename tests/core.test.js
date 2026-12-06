@@ -295,3 +295,93 @@ test('deleting a night leaves the others and their check-in alone', () => {
   G.removeNight(st, b.id);
   assert.equal(st.prefs.pendingCheck, null);
 });
+
+function phoneReg(kind) {
+  const shown = [];
+  return {
+    shown, closed: 0,
+    async getNotifications() {
+      await null;
+      const reg = this;
+      return shown.map(n => ({ ...n, close() {
+        if (kind === 'ios' && Date.now() - n.born < 30000) return;
+        if (shown.includes(n)) { shown.splice(shown.indexOf(n), 1); reg.closed++; }
+      } }));
+    },
+    async showNotification(title, opts) {
+      await null;
+      const n = { title, ...opts, born: Date.now() }, same = shown.findIndex(o => o.tag === n.tag);
+      if (kind === 'android' && n.tag && same >= 0) shown[same] = n; else shown.push(n);
+    },
+  };
+}
+function nightOn() {
+  global.Notification = { permission: 'granted' };
+  const st = fresh();
+  G.beginNight(st, NOW);
+  G.addDrink(st, 'beer', NOW);
+  return st;
+}
+
+for (const kind of ['ios', 'android']) test(`quick updates leave one notification, the latest, on ${kind}`, async t => {
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: NOW });
+    const st = nightOn(), reg = phoneReg(kind);
+    await G.notify(reg, st, NOW);
+    t.mock.timers.tick(40000);
+    G.notify(reg, st, NOW + 40000); G.notify(reg, st, NOW + 80000);
+    await G.notify(reg, st, NOW + 120000);
+    t.mock.timers.tick(31000);
+    await new Promise(setImmediate);
+    assert.deepEqual(reg.shown.map(n => n.timestamp), [NOW + 120000]);
+});
+
+test('a notification iOS will not close yet is closed once it is old enough', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: NOW });
+  const st = nightOn(), reg = phoneReg('ios');
+  await G.notify(reg, st, NOW);
+  t.mock.timers.tick(20000);
+  await G.notify(reg, st, NOW + 20000);
+  assert.equal(reg.shown.length, 2);
+  t.mock.timers.tick(31000);
+  await new Promise(setImmediate);
+  assert.deepEqual(reg.shown.map(n => n.timestamp), [NOW + 20000]);
+});
+
+test('ending the night clears the notification', async () => {
+  const st = nightOn(), reg = phoneReg('android');
+  await G.notify(reg, st, NOW);
+  st.session = null;
+  await G.notify(reg, st, NOW + M);
+  assert.equal(reg.shown.length, 0);
+});
+
+test('a failed update leaves the last notification up, and the next one replaces it', async () => {
+  const st = nightOn(), reg = phoneReg('android'), show = reg.showNotification;
+  await G.notify(reg, st, NOW);
+  reg.showNotification = async () => { reg.showNotification = show; throw new Error('boom'); };
+  const warn = console.warn; console.warn = () => {};
+  try { await G.notify(reg, st, NOW + M); } finally { console.warn = warn; }
+  assert.deepEqual(reg.shown.map(n => n.timestamp), [NOW]);
+  await G.notify(reg, st, NOW + 2 * M);
+  assert.deepEqual(reg.shown.map(n => n.timestamp), [NOW + 2 * M]);
+});
+
+test('an update that lands late never covers a newer one', async () => {
+  const st = nightOn(), reg = phoneReg('android'), show = reg.showNotification;
+  let release;
+  reg.showNotification = (...a) => { reg.showNotification = show; return new Promise(r => release = r).then(() => show(...a)); };
+  const first = G.notify(reg, st, NOW), later = G.notify(reg, st, NOW + M);
+  await new Promise(setImmediate);
+  release();
+  await Promise.all([first, later]);
+  assert.deepEqual(reg.shown.map(n => n.timestamp), [NOW + M]);
+});
+
+test('on Android an update replaces the notification without it ever leaving the shade', async () => {
+  const st = nightOn(), reg = phoneReg('android');
+  await G.notify(reg, st, NOW);
+  await G.notify(reg, st, NOW + M);
+  await G.notify(reg, st, NOW + 2 * M);
+  assert.equal(reg.closed, 0);
+  assert.deepEqual(reg.shown.map(n => n.timestamp), [NOW + 2 * M]);
+});
