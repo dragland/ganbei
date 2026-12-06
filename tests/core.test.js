@@ -299,18 +299,19 @@ test('deleting a night leaves the others and their check-in alone', () => {
 function phoneReg(kind) {
   const shown = [];
   return {
-    shown,
+    shown, closed: 0,
     async getNotifications() {
       await null;
+      const reg = this;
       return shown.map(n => ({ ...n, close() {
         if (kind === 'ios' && Date.now() - n.born < 30000) return;
-        if (shown.includes(n)) shown.splice(shown.indexOf(n), 1);
+        if (shown.includes(n)) { shown.splice(shown.indexOf(n), 1); reg.closed++; }
       } }));
     },
     async showNotification(title, opts) {
       await null;
       const n = { title, ...opts, born: Date.now() }, same = shown.findIndex(o => o.tag === n.tag);
-      if (kind === 'android' && same >= 0) shown[same] = n; else shown.push(n);
+      if (kind === 'android' && n.tag && same >= 0) shown[same] = n; else shown.push(n);
     },
   };
 }
@@ -362,5 +363,25 @@ test('a failed update leaves the last notification up, and the next one replaces
   try { await G.notify(reg, st, NOW + M); } finally { console.warn = warn; }
   assert.deepEqual(reg.shown.map(n => n.timestamp), [NOW]);
   await G.notify(reg, st, NOW + 2 * M);
-  assert.equal(reg.shown.at(-1).timestamp, NOW + 2 * M);
+  assert.deepEqual(reg.shown.map(n => n.timestamp), [NOW + 2 * M]);
+});
+
+test('an update that lands late never covers a newer one', async () => {
+  const st = nightOn(), reg = phoneReg('android'), show = reg.showNotification;
+  let release;
+  reg.showNotification = (...a) => { reg.showNotification = show; return new Promise(r => release = r).then(() => show(...a)); };
+  const first = G.notify(reg, st, NOW), later = G.notify(reg, st, NOW + M);
+  await new Promise(setImmediate);
+  release();
+  await Promise.all([first, later]);
+  assert.deepEqual(reg.shown.map(n => n.timestamp), [NOW + M]);
+});
+
+test('on Android an update replaces the notification without it ever leaving the shade', async () => {
+  const st = nightOn(), reg = phoneReg('android');
+  await G.notify(reg, st, NOW);
+  await G.notify(reg, st, NOW + M);
+  await G.notify(reg, st, NOW + 2 * M);
+  assert.equal(reg.closed, 0);
+  assert.deepEqual(reg.shown.map(n => n.timestamp), [NOW + 2 * M]);
 });

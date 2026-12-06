@@ -616,9 +616,9 @@ function notifText(an) {
 // iOS ignores `tag` (https://bugs.webkit.org/show_bug.cgi?id=258922), so older notifications are closed by hand.
 // WebKit refuses close() on one under 30 s old (https://github.com/WebKit/WebKit/pull/65495), so those are swept again after.
 const CLOSE_AFTER = 31000;
-let lastAt = 0;
+let notifying = Promise.resolve(), lastAt = 0;
 function notify(reg, st, now, an) {
-  return showNotif(reg, st, now, an).catch(e => console.warn('notify', e));
+  return notifying = notifying.then(() => showNotif(reg, st, now, an)).catch(e => console.warn('notify', e));
 }
 async function showNotif(reg, st, now, an) {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
@@ -637,9 +637,9 @@ async function showNotif(reg, st, now, an) {
   if (await closeOlder(reg, at)) setTimeout(() => closeOlder(reg, at).catch(e => console.warn('notify', e)), CLOSE_AFTER);
 }
 async function closeOlder(reg, at) {
-  const older = async () => (await reg.getNotifications()).filter(n => !(n.data && n.data.at >= at));
-  (await older()).forEach(n => n.close());
-  return (await older()).length > 0;
+  const older = (await reg.getNotifications()).filter(n => !(n.data && n.data.at >= at));
+  older.forEach(n => n.close());
+  return older.length > 0;
 }
 
 root.Ganbei = {

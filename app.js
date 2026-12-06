@@ -65,7 +65,9 @@ async function boot() {
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden) return;
     if (ob && ob.steps === NIGHT && ob.i === 0 && !$('onboard').hidden) $('onboard').hidden = true;
-    await reload(); lastNotif = ''; capLast = 0; refresh(); gate(true);
+    await reload(); capLast = 0;
+    if (reg && !(await reg.getNotifications()).length) lastNotif = '';
+    refresh(); gate(true);
   });
   window.addEventListener('resize', () => { fitName(); draw(); });
   document.fonts.addEventListener('loadingdone', () => { fitName(); draw(); });
