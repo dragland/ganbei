@@ -613,27 +613,36 @@ function notifText(an) {
   return body ? { title: `${an.feel} · BAC ~${bac(an.med)} ${arrow}`, body } : null;
 }
 
-// iOS ignores `tag` and stacks every notification, so the old ones are closed by hand, unfiltered, before the new one shows.
-// Calls run one at a time, or two quick refreshes each miss the other's notification.
-let notifying = Promise.resolve();
+// iOS shows a same-`tag` notification beside the old one instead of replacing it, so the older ones are closed by hand.
+// The new one shows first: Android still replaces by `tag` in place, and a failed show leaves the old one up.
+// WebKit refuses close() on a notification under 30 s old (Notification::close), so what it refused is swept again after.
+// Calls within one context run in order, or two overlapping ones each skip the other's notification.
+const CLOSE_AFTER = 31000;
+let notifying = Promise.resolve(), lastAt = 0;
 function notify(reg, st, now, an) {
-  notifying = notifying.then(() => showNotif(reg, st, now, an)).catch(() => {});
+  notifying = notifying.then(() => showNotif(reg, st, now, an)).catch(e => console.warn('notify', e));
   return notifying;
 }
 async function showNotif(reg, st, now, an) {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-  (await reg.getNotifications()).forEach(n => n.close());
-  if (!st.profile || !st.session) return;
-  an = an || analyze(st, now);
-  const txt = notifText(an);
-  if (!txt) return;
-  const actions = [];
-  if (an.active) actions.push({ action: 'done', title: `Done with ${DRINKS[an.active.type].label.toLowerCase()}` });
-  actions.push({ action: 'drink', title: `+1 ${DRINKS[st.prefs.lastType].label}` });
-  await reg.showNotification(txt.title, {
-    body: txt.body, tag: 'ganbei', renotify: false, silent: true,
-    icon: 'icon-192.png', badge: 'badge-96.png', actions, timestamp: now,
-  });
+  const at = lastAt = Math.max(Date.now(), lastAt + 1);
+  an = st.profile && st.session && (an || analyze(st, now));
+  const txt = an && notifText(an);
+  if (txt) {
+    const actions = [];
+    if (an.active) actions.push({ action: 'done', title: `Done with ${DRINKS[an.active.type].label.toLowerCase()}` });
+    actions.push({ action: 'drink', title: `+1 ${DRINKS[st.prefs.lastType].label}` });
+    await reg.showNotification(txt.title, {
+      body: txt.body, tag: 'ganbei', renotify: false, silent: true,
+      icon: 'icon-192.png', badge: 'badge-96.png', actions, timestamp: now, data: { at },
+    });
+  }
+  if (await closeOlder(reg, at)) setTimeout(() => closeOlder(reg, at).catch(e => console.warn('notify', e)), CLOSE_AFTER);
+}
+async function closeOlder(reg, at) {
+  const older = async () => (await reg.getNotifications()).filter(n => !(n.data && n.data.at >= at));
+  (await older()).forEach(n => n.close());
+  return (await older()).length > 0;
 }
 
 root.Ganbei = {
