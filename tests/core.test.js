@@ -296,8 +296,6 @@ test('deleting a night leaves the others and their check-in alone', () => {
   assert.equal(st.prefs.pendingCheck, null);
 });
 
-// Registrations that behave like the phones: each call yields before it lands, so overlapping calls interleave.
-// iOS stacks a same-`tag` notification and, like WebKit, refuses close() on one under 30 s old; Android replaces by `tag`.
 function phoneReg(kind) {
   const shown = [];
   return {
@@ -356,10 +354,13 @@ test('ending the night clears the notification', async () => {
   assert.equal(reg.shown.length, 0);
 });
 
-test('one failed update does not stop the next', async () => {
+test('a failed update leaves the last notification up, and the next one replaces it', async () => {
   const st = nightOn(), reg = phoneReg('android'), show = reg.showNotification;
+  await G.notify(reg, st, NOW);
   reg.showNotification = async () => { reg.showNotification = show; throw new Error('boom'); };
   const warn = console.warn; console.warn = () => {};
-  try { G.notify(reg, st, NOW); await G.notify(reg, st, NOW + M); } finally { console.warn = warn; }
-  assert.deepEqual(reg.shown.map(n => n.timestamp), [NOW + M]);
+  try { await G.notify(reg, st, NOW + M); } finally { console.warn = warn; }
+  assert.deepEqual(reg.shown.map(n => n.timestamp), [NOW]);
+  await G.notify(reg, st, NOW + 2 * M);
+  assert.equal(reg.shown.at(-1).timestamp, NOW + 2 * M);
 });

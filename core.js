@@ -613,15 +613,12 @@ function notifText(an) {
   return body ? { title: `${an.feel} · BAC ~${bac(an.med)} ${arrow}`, body } : null;
 }
 
-// iOS shows a same-`tag` notification beside the old one instead of replacing it, so the older ones are closed by hand.
-// The new one shows first: Android still replaces by `tag` in place, and a failed show leaves the old one up.
-// WebKit refuses close() on a notification under 30 s old (Notification::close), so what it refused is swept again after.
-// Calls within one context run in order, or two overlapping ones each skip the other's notification.
+// iOS ignores `tag` (https://bugs.webkit.org/show_bug.cgi?id=258922), so older notifications are closed by hand.
+// WebKit refuses close() on one under 30 s old (https://github.com/WebKit/WebKit/pull/65495), so those are swept again after.
 const CLOSE_AFTER = 31000;
-let notifying = Promise.resolve(), lastAt = 0;
+let lastAt = 0;
 function notify(reg, st, now, an) {
-  notifying = notifying.then(() => showNotif(reg, st, now, an)).catch(e => console.warn('notify', e));
-  return notifying;
+  return showNotif(reg, st, now, an).catch(e => console.warn('notify', e));
 }
 async function showNotif(reg, st, now, an) {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
