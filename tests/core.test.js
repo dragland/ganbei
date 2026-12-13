@@ -385,3 +385,20 @@ test('on Android an update replaces the notification without it ever leaving the
   assert.equal(reg.closed, 0);
   assert.deepEqual(reg.shown.map(n => n.timestamp), [NOW + 2 * M]);
 });
+
+test('portions scale intake, survive moves and archiving, and default to full', () => {
+  const st = fresh();
+  const d = G.insertDrink(st, 'beer', NOW - 40 * M, NOW);
+  assert.equal(G.grams(d), 14);
+  const full = G.analyze(st, NOW).peak;
+  for (const value of [0.25, 0.5, 0.75]) {
+    G.setPortion(st, d.id, value);
+    assert.equal(G.grams(d), 14 * value);
+    assert.ok(G.analyze(st, NOW).peak < full);
+  }
+  G.setPortion(st, d.id, -1);
+  G.moveDrink(st, d.id, NOW - 45 * M, NOW);
+  G.archive(st, G.analyze(st, NOW));
+  assert.equal(st.history[0].log[0].portion, 0.75);
+  assert.deepEqual(st.history[0].drinks, ['beer']);
+});

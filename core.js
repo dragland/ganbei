@@ -138,11 +138,22 @@ function run(pt, inArr, from, to, S, C, rec, fedIdx = -Infinity) {
 const sipped = d => DRINKS[d.type].dur > 1;
 const sipEnd = d => d.start + (d.dur || DRINKS[d.type].dur) * MIN;
 
+// Missing portions in existing installations represent a whole glass.
+const portion = d => [0.25, 0.5, 0.75].includes(d.portion) ? d.portion : 1;
+const grams = d => DRINKS[d.type].g * portion(d);
+
+function setPortion(st, id, value) {
+  const d = st.session?.drinks.find(x => x.id === id);
+  if (!d || ![0.25, 0.5, 0.75, 1].includes(value)) return;
+  if (value === 1) delete d.portion;
+  else d.portion = value;
+}
+
 function drinkSpan(d) {
   const s = d.start;
   let e = d.end != null ? d.end : sipEnd(d);
   if (e - s < MIN) e = s + MIN;
-  return { s, e, g: DRINKS[d.type].g };
+  return { s, e, g: grams(d) };
 }
 
 function addGrams(arr, t0, s, e, g) {
@@ -442,7 +453,7 @@ function analyze(st, now) {
 
   const P = planner(D);
   let start = 0;
-  if (!empty) { const lastD = drinks[drinks.length - 1]; start = Math.max(0, Math.ceil((lastD.start + spacing(p, DRINKS[lastD.type]) * MIN - now) / MIN)); }
+  if (!empty) { const lastD = drinks[drinks.length - 1]; start = Math.max(0, Math.ceil((lastD.start + spacing(p, { g: grams(lastD) }) * MIN - now) / MIN)); }
   const sipLeft = open ? Math.ceil((open.sp.e - now) / MIN) : 0;
   const pin = se && se.nextAt && se.nextAt > now - 10 * MIN && se.nextAt <= now + PLAN_MIN * MIN ? se.nextAt : null;
   let plan;
@@ -532,7 +543,7 @@ function archive(st, an) {
   const se = st.session, end = an.nightEnd, kEnd = Math.min(an.kNow, Math.ceil((end - an.t0) / MIN));
   const sum = {
     id: se.id, start: se.start, end, meal: se.meal, vibe: se.vibe,
-    drinks: se.drinks.map(d => d.type), log: se.drinks.map(d => ({ type: d.type, start: d.start })),
+    drinks: se.drinks.map(d => d.type), log: se.drinks.map(d => ({ type: d.type, start: d.start, portion: portion(d) })),
     bar: st.prefs.theme,
     curve: Array.from({ length: Math.ceil(kEnd / 5) }, (_, k) => +an.p50[k * 5].toFixed(4)),
     zoneBand: [an.band.floor, an.band.ceil],
@@ -643,7 +654,7 @@ async function closeOlder(reg, at) {
 }
 
 root.Ganbei = {
-  MIN, SOON, DRINKS, ORDER, BARS, bars, PLAN_MIN, load, save, onSaved, analyze, tonight, pour, addDrink, insertDrink, moveDrink, removeDrink, finishActive,
+  MIN, SOON, DRINKS, ORDER, BARS, bars, PLAN_MIN, load, save, onSaved, analyze, tonight, portion, grams, setPortion, pour, addDrink, insertDrink, moveDrink, removeDrink, finishActive,
   recordFeel, archive, removeNight, nightOpen, beginNight, endNight, due, rollover, checkIn, notify, notifText, band, clampZone, hm, bac, feelLevel, personal, drinksDeep,
 };
 })(typeof self !== 'undefined' ? self : this);

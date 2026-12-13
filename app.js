@@ -39,9 +39,8 @@ const persist = () => G.save(st);
 const unpin = () => { if (st.session) st.session.nextAt = null; };
 const pad = n => String(n).padStart(2, '0');
 const whole = n => String(Math.round(n));
-const half = n => { const r = Math.round(n * 2) / 2; return r % 1 ? `${Math.floor(r) || ''}½` : String(r); };
-const std = type => DRINKS[type].g / 14;
-const tally = types => half(types.reduce((s, t) => s + std(t), 0));
+const amount = n => String(Math.round(n * 100) / 100);
+const tally = h => amount((h.log || h.drinks.map(type => ({ type }))).reduce((s, d) => s + G.grams(d) / 14, 0));
 const drinks = r => r === '1' ? 'drink' : 'drinks';
 const range = (lo, hi, p = st.profile) => { const a = whole(G.drinksDeep(p, lo)), b = whole(G.drinksDeep(p, hi)); return a === b ? a : `${a}–${b}`; };
 
@@ -313,14 +312,14 @@ function draw() {
   const over = an.state === 'done', next = over ? null : an.tNext;
   const rounds = fut ? [explore.t, ...explore.res.plan] : over ? [] : an.plan;
   {
-    const had = st.session ? st.session.drinks.reduce((s, d) => s + std(d.type), 0) : 0;
+    const had = st.session ? st.session.drinks.reduce((s, d) => s + G.grams(d) / 14, 0) : 0;
     const perDrinkMin = Math.round(60 / G.personal(st.profile, an.fed).clearPerHour / 5) * 5;
     const hold = `hold: a drink every ~${perDrinkMin >= 60 ? `${Math.floor(perDrinkMin / 60)}h${perDrinkMin % 60 ? ' ' + pad(perDrinkMin % 60) + 'm' : ''}` : perDrinkMin + ' min'}`;
     c.textAlign = 'left';
     let x = 10;
     if (had) {
       c.fillStyle = col.ink; c.font = col.voice('600 16px', '600 12px');
-      const s1 = `${half(had)} so far`; c.fillText(s1, x, plotT + 7); x += c.measureText(s1).width + 10;
+      const s1 = `${amount(had)} so far`; c.fillText(s1, x, plotT + 7); x += c.measureText(s1).width + 10;
     }
     if (['wait', 'go', 'sip', 'coast', 'smaller'].includes(an.state)) {
       c.fillStyle = alpha(col.muted, 0.9); c.font = col.voice('500 14px', '500 11px');
@@ -407,7 +406,8 @@ function draw() {
     c.strokeStyle = g.planned ? alpha(col.accent, 0.6) : g.placing ? col.accent : col.ink; c.lineWidth = g.planned ? 1.4 : 1.5;
     c.fillStyle = col.bg; if (!g.planned) c.fill(P2D[m.type]); c.stroke(P2D[m.type]);
     c.restore();
-    if (g.items.length > 1) { c.fillStyle = g.planned ? alpha(col.accent, 0.7) : col.muted; c.font = `10px ${col.font}`; c.textAlign = 'left'; c.fillText(`×${g.items.length}`, g.x + 7, plotB + 13); }
+    const count = g.items.reduce((n, item) => n + (item.d ? G.portion(item.d) : 1), 0);
+    if (count !== 1 || g.items.length > 1) { c.fillStyle = g.planned ? alpha(col.accent, 0.7) : col.muted; c.font = `10px ${col.font}`; c.textAlign = 'left'; c.fillText(`×${count}`, g.x + 7, plotB + 13); }
     g.items.forEach(it => { if (it.d) hits.push({ x: it.x, y: plotB + 14, d: it.d }); });
   });
   c.fillStyle = col.muted; c.font = `11px ${col.font}`; c.textAlign = 'center';
@@ -591,7 +591,7 @@ async function placeEnd(cancel) {
   explore = null;
   const se = st.session, now = Date.now();
   if (!p.moved && !cancel) {
-    if (p.drink) openDrinkSheet(p.drink); else await logDrink(p.type);
+    openDrinkSheet(p.drink || { type: p.type });
     refresh(); return;
   }
   if (cancel || p.t == null || p.mode === 'cancel') { refresh(); return; }
@@ -604,10 +604,7 @@ async function placeEnd(cancel) {
     G.moveDrink(st, p.drink.id, p.t, now);
     await persist(); refresh(); buzz(20); return;
   }
-  if (p.mode === 'now') { await logDrink(p.type); return; }
-  G.insertDrink(st, p.type, p.t, now);
-  st.prefs.lastType = p.type;
-  await persist(); askNotif(); refresh(); buzz(30);
+  openDrinkSheet({ type: p.type, start: p.mode === 'past' ? p.t : null });
 }
 
 function wireChart() {
@@ -691,14 +688,6 @@ function wireChart() {
   cv.addEventListener('lostpointercapture', () => { feelTap = false; if (pan) { pan = null; panAt = Date.now(); } });
 }
 
-async function logDrink(type) {
-  G.pour(st, type, Date.now()); view = 0;
-  buzz(30);
-  await persist();
-  askNotif();
-  refresh();
-}
-
 function askNotif() {
   if (typeof Notification !== 'undefined' && Notification.permission === 'default')
     Notification.requestPermission().then(() => { lastNotif = ''; refresh(); });
@@ -719,7 +708,9 @@ function buildStrip() {
 let sheetDrink = null;
 function openDrinkSheet(d) {
   sheetDrink = d;
-  $('drinkSheetTitle').textContent = `${DRINKS[d.type].label} · ${G.hm(d.start)}`;
+  $('drinkSheetTitle').textContent = `${d.id ? 'Edit' : 'Add'} ${DRINKS[d.type].label} · ${d.start ? G.hm(d.start) : 'now'}`;
+  $$('#drinkSheet [data-portion]').forEach(b => b.classList.toggle('on', !!d.id && +b.dataset.portion === G.portion(d)));
+  $('removeDrink').hidden = !d.id;
   openSheet('drinkSheet');
 }
 
@@ -769,7 +760,7 @@ function fillDrawer() {
     const spark = pts ? `<svg class="spark" viewBox="0 0 100 28" preserveAspectRatio="none">${h.zoneBand ? `<rect x="0" y="${28 - h.zoneBand[1] / mx * 26}" width="100" height="${(h.zoneBand[1] - h.zoneBand[0]) / mx * 26}"/>` : ''}<polyline points="${pts.map((v, i) => `${(i / (pts.length - 1) * 100).toFixed(1)},${(28 - v / mx * 26).toFixed(1)}`).join(' ')}"/></svg>` : '<span class="spark"></span>';
     const hrs = Math.floor(h.zoneMin / 60), mins = h.zoneMin % 60;
     const rate = h.rating ? ['', 'meh', '', 'fine', '', 'great'][h.rating] : '';
-    return `<div class="night" data-id="${h.id}"><div><b>${day}</b><small>${G.bars[h.bar] ? G.bars[h.bar].name : ''}</small></div>${spark}${armed === h.id ? '<button class="del">Delete</button>' : `<div class="nums"><b>${tally(h.drinks)}</b><small>${hrs ? hrs + 'h ' : ''}${mins}m in zone${rate ? ' · ' + rate : ''}</small></div>`}</div>`;
+    return `<div class="night" data-id="${h.id}"><div><b>${day}</b><small>${G.bars[h.bar] ? G.bars[h.bar].name : ''}</small></div>${spark}${armed === h.id ? '<button class="del">Delete</button>' : `<div class="nums"><b>${tally(h)}</b><small>${hrs ? hrs + 'h ' : ''}${mins}m in zone${rate ? ' · ' + rate : ''}</small></div>`}</div>`;
   }).join('') : '<p class="fine">None yet.</p>') + (all.length > 3 ? `<button class="more rowBtn">${showAll ? 'Fewer' : `All ${all.length} nights`}</button>` : '');
 
   const p = st.profile;
@@ -860,9 +851,31 @@ function wire() {
     Notification.requestPermission().then(() => { lastNotif = ''; refresh(); fillDrawer(); });
   };
 
+  // Android can retarget the opening tap's synthetic click to a newly visible portion.
+  let pressed = null;
+  $('drinkSheet').onpointerdown = e => { pressed = e.target; };
+  $('drinkSheet').onpointercancel = () => { pressed = null; };
   $('drinkSheet').addEventListener('click', async e => {
+    const intentional = !e.detail || pressed === e.target;
+    pressed = null;
+    if (!intentional) return;
     const se = st.session;
-    if (e.target.dataset.act !== 'remove' || !sheetDrink || !se) { closeSheets(); return; }
+    const size = +e.target.dataset.portion;
+    if (!sheetDrink) return;
+    if (size) {
+      const { id, type, start } = sheetDrink;
+      const now = Date.now();
+      let target = id;
+      if (!id) {
+        target = (start ? G.insertDrink(st, type, start, now) : G.pour(st, type, now)).id;
+        st.prefs.lastType = type;
+        if (!start) view = 0;
+        askNotif();
+      }
+      G.setPortion(st, target, size);
+      sheetDrink = null; closeSheets(); buzz(15); await persist(); refresh(); return;
+    }
+    if (e.target.dataset.act !== 'remove' || !sheetDrink.id || !se) return;
     const gone = G.removeDrink(st, sheetDrink.id, Date.now());
     closeSheets(); await persist(); refresh();
     if (gone && gone.type === 'soju') ask('glasses of soju? 3 = 1 shot', () => true);
@@ -1051,7 +1064,7 @@ function wireOnboard() {
 function dur(min) { const h = Math.floor(min / 60), m = min % 60; return h ? `${h}h ${pad(m)}m` : `${m}m`; }
 function showCheckIn() {
   const h = st.history.find(x => x.id === st.prefs.pendingCheck);
-  const n = tally(h.drinks);
+  const n = tally(h);
   $('ciSummary').innerHTML = `${n} drink${n === '1' ? '' : 's'} · peak ${G.bac(h.peak)}<br>${dur(h.zoneMin)} in the zone`;
   $$('#checkin .seg').forEach(s => { s.dataset.value = ''; $$('button', s).forEach(b => b.classList.remove('on')); });
   $('checkin').hidden = false;
