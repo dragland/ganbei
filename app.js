@@ -22,6 +22,7 @@ let st, an = null, reg = null, lastNotif = '', hits = [];
 let explore = null, geo = null, dragging = false, exploreTimer = null, zoneDrag = null;
 let place = null;
 let note = null, feelTap = false, sheetAt = 0;
+const SCROLL_H = 48; // Full touch target, including the space around the track.
 let view = 0, pan = null, panAt = 0; // view: ms scrolled back from live
 let cap = null, capLast = 0;
 const CAP = { text: 'how’s it feel?', type: 60, hold: 7000, fade: 700, every: 10 * MIN };
@@ -286,7 +287,7 @@ function draw() {
   view = Math.min(view, back);
   const scroll = back > 0 ? { tS, back, live0: x0, L: x1 - x0, total: x1 - tS } : null;
   x0 -= view; x1 -= view;
-  const plotT = 14, axisH = scroll ? 54 : 44, plotB = H - axisH;
+  const plotT = scroll ? SCROLL_H + 6 : 14, plotB = H - 44;
   const idx = t => Math.floor((t - an.t0) / MIN);
   let need = Math.max(b.ceil, b.far * 0.9);
   for (let t = x0; t <= x1; t += 5 * MIN) {
@@ -422,14 +423,8 @@ function draw() {
   const h0 = new Date(x0); h0.setMinutes(0, 0, 0);
   for (let t = h0.getTime() + 60 * MIN; t < x1; t += 60 * MIN) {
     const x = X(t); if (x < 18 || x > W - 18) continue;
-    c.fillText(G.hm(t).replace(':00', ''), x, H - (scroll ? 17 : 7));
+    c.fillText(G.hm(t).replace(':00', ''), x, H - 7);
   }
-  if (scroll) {
-    const f = t => (t - scroll.tS) / scroll.total * W;
-    c.fillStyle = alpha(col.muted, 0.3); c.fillRect(0, H - 4, W, 1);
-    c.fillStyle = view ? col.ink : alpha(col.muted, 0.85); c.fillRect(f(x0), H - 5, Math.max(18, f(x1) - f(x0)), 3);
-  }
-
   if (place && place.on && place.t) {
     const xp = Math.round(X(place.t)) + .5, yp = Y(an.p50[Math.max(0, Math.min(an.p50.length - 1, idx(place.t)))]);
     c.strokeStyle = alpha(col.accent, 0.75); c.lineWidth = 1;
@@ -479,6 +474,16 @@ function draw() {
     c.strokeStyle = alpha(col.ink, 0.45); c.lineWidth = 1;
     c.beginPath(); c.moveTo(Math.round(X(explore.t)) + .5, plotT); c.lineTo(Math.round(X(explore.t)) + .5, plotB); c.stroke();
     c.fillStyle = col.ink; c.beginPath(); c.arc(X(explore.t), Y(an.p50[i]), 3.5, 0, Math.PI * 2); c.fill();
+  }
+  if (scroll) {
+    const y = SCROLL_H / 2, h = pan ? 9 : 6;
+    const left = (scroll.back - view) / scroll.total * W;
+    const width = scroll.L / scroll.total * W;
+    c.clearRect(0, 0, W, SCROLL_H);
+    c.fillStyle = alpha(col.muted, 0.32);
+    c.beginPath(); c.roundRect(0, y - 2, W, 4, 2); c.fill();
+    c.fillStyle = pan ? col.ink : col.accent;
+    c.beginPath(); c.roundRect(left, y - h / 2, width, h, h / 2); c.fill();
   }
 }
 
@@ -558,7 +563,7 @@ function placeMove(cx, cy) {
   if (cx > r.right - 12 && f.x1 < now + 5 * 60 * MIN) f.x1 += 4 * MIN;
   const toX = t => r.left + (t - f.x0) / (f.x1 - f.x0) * r.width;
   let t = f.x0 + Math.max(0, Math.min(1, (cx - r.left) / r.width)) * (f.x1 - f.x0);
-  const back = !place.drink && (cy > r.bottom || cy < r.top || cx < r.left || cx > r.right);
+  const back = !place.drink && (cy > r.bottom || cy < r.top + (geo.scroll ? SCROLL_H : 0) || cx < r.left || cx > r.right);
   let mode;
   if (back) mode = 'cancel';
   else if (Math.abs(cx - toX(now)) < 10 || (place.drink && t > now)) { t = now; mode = 'now'; }
@@ -629,7 +634,9 @@ function wireChart() {
     if (place) { if (place.el) place.el.remove(); if (place.btn) place.btn.classList.remove('lifted'); place = null; }
     const { x, y } = local(e);
     if (!geo) return;
-    if (geo.scroll && y > geo.H - 28) {
+    if (geo.scroll && y < SCROLL_H) {
+      clearTimeout(exploreTimer);
+      if (explore) { explore = null; hero(); }
       const s = geo.scroll, u = x / geo.W, at = s.live0 - view;
       if (u < (at - s.tS) / s.total || u > (at + s.L - s.tS) / s.total) view = Math.max(0, Math.min(s.back, s.live0 - (s.tS + u * s.total - s.L / 2)));
       pan = { x, view0: view }; cv.setPointerCapture(e.pointerId); buzz(6); draw(); return;
@@ -682,7 +689,7 @@ function wireChart() {
   };
   cv.addEventListener('pointerup', end);
   cv.addEventListener('pointercancel', async e => { if (!e.isPrimary || place?.btn) return; feelTap = false; pan = null; if (place) return placeEnd(true); dragging = false; zoneDrag = null; refresh(); });
-  cv.addEventListener('lostpointercapture', () => { feelTap = false; if (pan) { pan = null; panAt = Date.now(); } });
+  cv.addEventListener('lostpointercapture', () => { feelTap = false; if (pan) { pan = null; panAt = Date.now(); draw(); } });
 }
 
 function askNotif() {
