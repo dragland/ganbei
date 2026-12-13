@@ -517,6 +517,20 @@ function beginPlace(p) {
 
 function placeMove(cx, cy) {
   if (!place) return;
+  // Lock direction once. A swipe that turns upward or returns to its
+  // starting button must never become a tap or a backdated pour.
+  if (!place.drink && !place.moved) {
+    const dx = cx - place.sx, up = place.sy - cy;
+    if (!place.swipe && Math.hypot(dx, up) >= 10 && up <= Math.abs(dx)) place.swipe = true;
+    if (place.swipe) {
+      const s = geo.scroll;
+      if (s) {
+        view = Math.max(0, Math.min(s.back, place.view0 - dx / geo.W * s.total));
+        panAt = Date.now(); draw();
+      }
+      return;
+    }
+  }
   const now = Date.now(), r = $('chart').getBoundingClientRect();
   if (!place.moved) {
     const lifted = place.drink ? Math.abs(cx - place.sx) >= 12 : place.sy - cy >= 14;
@@ -536,7 +550,7 @@ function placeMove(cx, cy) {
   if (cx > r.right - 12 && f.x1 < now + 5 * 60 * MIN) f.x1 += 4 * MIN;
   const toX = t => r.left + (t - f.x0) / (f.x1 - f.x0) * r.width;
   let t = f.x0 + Math.max(0, Math.min(1, (cx - r.left) / r.width)) * (f.x1 - f.x0);
-  const back = !place.drink && cy > $('drinkStrip').getBoundingClientRect().top - 6;
+  const back = !place.drink && (cy > r.bottom || cy < r.top || cx < r.left || cx > r.right);
   let mode;
   if (back) mode = 'cancel';
   else if (Math.abs(cx - toX(now)) < 10 || (place.drink && t > now)) { t = now; mode = 'now'; }
@@ -606,6 +620,7 @@ function wireChart() {
     if (x != null) { exploreAt(x); hero(); draw(); }
   };
   cv.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || e.button !== 0 || place?.btn) return;
     // A touch can end without its pointerup reaching the canvas, so each one clears what the last left.
     feelTap = false; zoneDrag = null; dragging = false; pan = null; px = py = null;
     if (place) { if (place.el) place.el.remove(); if (place.btn) place.btn.classList.remove('lifted'); place = null; }
@@ -636,6 +651,7 @@ function wireChart() {
     buzz(6); px = x; requestAnimationFrame(frame);
   });
   cv.addEventListener('pointermove', e => {
+    if (!e.isPrimary || place?.btn) return;
     if (feelTap) {
       if (Math.hypot(e.clientX - feelTap.x, e.clientY - feelTap.y) <= 12) return;
       const r = cv.getBoundingClientRect();
@@ -651,6 +667,7 @@ function wireChart() {
     if (first) requestAnimationFrame(frame);
   });
   const end = async e => {
+    if (!e.isPrimary || place?.btn) return;
     if (pan) { pan = null; panAt = Date.now(); draw(); return; }
     if (feelTap) { feelTap = false; setTimeout(() => openSheet('feelSheet'), 30); return; }
     if (place) {
@@ -670,7 +687,7 @@ function wireChart() {
     exploreTimer = setTimeout(() => { if (!place) { explore = null; hero(); draw(); } }, 1200);
   };
   cv.addEventListener('pointerup', end);
-  cv.addEventListener('pointercancel', async () => { feelTap = false; pan = null; if (place) return placeEnd(true); dragging = false; zoneDrag = null; refresh(); });
+  cv.addEventListener('pointercancel', async e => { if (!e.isPrimary || place?.btn) return; feelTap = false; pan = null; if (place) return placeEnd(true); dragging = false; zoneDrag = null; refresh(); });
   cv.addEventListener('lostpointercapture', () => { feelTap = false; if (pan) { pan = null; panAt = Date.now(); } });
 }
 
@@ -790,13 +807,21 @@ function fillInfo() {
 function wire() {
   const strip = $('drinkStrip');
   strip.addEventListener('pointerdown', e => {
-    const b = e.target.closest('button'); if (!b) return;
+    const b = e.target.closest('button');
+    if (!b || !e.isPrimary || e.button !== 0 || place || !geo) return;
     strip.setPointerCapture(e.pointerId);
-    beginPlace({ type: b.dataset.type, sx: e.clientX, sy: e.clientY, btn: b });
+    beginPlace({ pointer: e.pointerId, view0: view, type: b.dataset.type, sx: e.clientX, sy: e.clientY, btn: b });
   });
-  strip.addEventListener('pointermove', e => { if (place && !place.drink) placeMove(e.clientX, e.clientY); });
-  strip.addEventListener('pointerup', () => { if (place && !place.drink) placeEnd(); });
-  strip.addEventListener('pointercancel', () => placeEnd(true));
+  const owns = e => place && place.pointer === e.pointerId;
+  strip.addEventListener('pointermove', e => { if (owns(e)) placeMove(e.clientX, e.clientY); });
+  strip.addEventListener('pointerup', e => {
+    if (!owns(e)) return;
+    placeMove(e.clientX, e.clientY);
+    const tap = Math.hypot(e.clientX - place.sx, e.clientY - place.sy) < 10;
+    placeEnd(place.swipe || (!place.moved && !tap));
+  });
+  for (const ev of ['pointercancel', 'lostpointercapture'])
+    strip.addEventListener(ev, e => { if (owns(e)) placeEnd(true); });
   $('glassBtn').onclick = async () => { G.finishActive(st, Date.now()); buzz(15); await persist(); refresh(); };
   wireChart();
 
