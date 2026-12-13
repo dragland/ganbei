@@ -326,11 +326,16 @@ function draw() {
     const hold = `hold: a drink every ~${perDrinkMin >= 60 ? `${Math.floor(perDrinkMin / 60)}h${perDrinkMin % 60 ? ' ' + pad(perDrinkMin % 60) + 'm' : ''}` : perDrinkMin + ' min'}`;
     c.textAlign = 'left';
     let x = 10;
-    if (had) {
+    if (view > 0 && !place) {
+      c.fillStyle = col.ink; c.font = `12px ${col.font}`;
+      c.fillText(`History · ${G.hm(x0)}–${G.hm(x1)}`, x, plotT + 7);
+      c.textAlign = 'right'; c.fillStyle = col.accent;
+      c.fillText(`Est. BAC now ${G.bac(an.med)}`, W - 6, plotT + 7);
+    } else if (had) {
       c.fillStyle = col.ink; c.font = col.voice('600 16px', '600 12px');
       const s1 = `${amount(had)} so far`; c.fillText(s1, x, plotT + 7); x += c.measureText(s1).width + 10;
     }
-    if (['wait', 'go', 'sip', 'coast', 'smaller'].includes(an.state)) {
+    if (!view && ['wait', 'go', 'sip', 'coast', 'smaller'].includes(an.state)) {
       c.fillStyle = alpha(col.muted, 0.9); c.font = col.voice('500 14px', '500 11px');
       c.fillText(hold, x, plotT + 7);
     }
@@ -495,7 +500,7 @@ function exploreAt(x, type) {
   if (t <= now) {
     const i = Math.max(0, Math.min(an.p50.length - 1, geo.idx(t)));
     const v = an.p50[i], slope = (an.p50[i] - an.p50[Math.max(0, i - 10)]) * 6;
-    const feel = G.feelLevel(v, slope, st.session ? (t - st.session.start) / 3600000 : 0, b);
+    const feel = G.feelLevel(v, slope, Math.max(0, (t - an.outing) / 3600000), b);
     explore = { t, past: true, text: `${feel} · ${G.bac(v)}` };
   } else {
     t = Math.min(t, now + (G.PLAN_MIN - 1) * MIN);

@@ -439,3 +439,56 @@ test('one future serving is forecast only and expires without being logged', () 
   st.prefs.forecast = { mode: 'auto' };
   assert.equal(G.analyze(st, NOW).mode, 'auto');
 });
+
+test('12-hour wine backfill leaves the recent meal and current BAC distribution intact', () => {
+  for (const meal of [true, false]) {
+    const st = fresh();
+    st.prefs.meal = meal;
+    G.addDrink(st, 'beer', NOW - H);
+    G.addDrink(st, 'beer', NOW - 30 * M);
+    const before = G.analyze(st, NOW);
+    G.insertDrink(st, 'wine', NOW - 12 * H, NOW);
+    const after = G.analyze(st, NOW);
+    assert.equal(after.fed, before.fed);
+    assert.equal(after.feel, before.feel);
+    assert.ok(after.p50[60] > 0); // The earlier glass still has a historical peak.
+    for (const q of ['p10', 'p50', 'p90']) {
+      assert.ok(Math.abs(after[q][after.kNow - 1] - before[q][before.kNow - 1]) < 0.0001);
+    }
+  }
+});
+
+test('an old glass alone rounds to zero now, and entering it first preserves the later meal', () => {
+  const st = fresh();
+  G.insertDrink(st, 'wine', NOW - 12 * H, NOW);
+  const old = G.analyze(st, NOW);
+  assert.equal(G.bac(old.p90[old.kNow - 1]), '.000');
+  G.insertDrink(st, 'beer', NOW - H, NOW);
+  assert.equal(G.analyze(st, NOW).fed, true);
+});
+
+test('a gap never discards residual alcohol or invents a second meal mid-session', () => {
+  const st = fresh();
+  G.addDrink(st, 'soju', NOW - 5 * H);
+  G.addDrink(st, 'soju', NOW - 4.5 * H);
+  G.addDrink(st, 'beer', NOW - 5 * M);
+  const a = G.analyze(st, NOW);
+  assert.equal(a.fed, false);
+  assert.ok(a.med > 0.005);
+});
+
+test('BAC bands stay ordered and finite through absorption and clearance', () => {
+  for (const meal of [false, true]) for (const weightKg of [50, 75, 110]) {
+    const st = fresh();
+    st.profile.weightKg = weightKg;
+    st.prefs.meal = meal;
+    const d = G.insertDrink(st, 'wine', NOW - 90 * M, NOW);
+    G.setPortion(st, d.id, 1.5);
+    const a = G.analyze(st, NOW);
+    for (const [low, mid, high] of [[a.p10, a.p50, a.p90], [a.pl10, a.pl50, a.pl90]]) {
+      for (let i = 0; i < mid.length; i++)
+        assert.ok(0 <= low[i] && low[i] <= mid[i] && mid[i] <= high[i] && Number.isFinite(high[i]));
+    }
+    assert.ok(a.peak > 0 && a.peak <= G.grams(d) / (14 / G.personal(st.profile, false).perDrink) * 1.2);
+  }
+});

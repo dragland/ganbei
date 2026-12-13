@@ -327,6 +327,19 @@ function spacing(p, D) {
   return Math.max(5, Math.round(D.g * b.F / b.vd / rise * 60));
 }
 
+// The session ID is the time logging began, even in older saved nights.
+// A long gap already present when logging began separates an earlier backfill
+// from tonight's meal. Never infer another meal just because time passes.
+function currentStart(se, spans, now) {
+  if (!spans.length) return now;
+  let start = spans[0].s;
+  for (let i = 1; i < spans.length; i++) {
+    const gap = Math.min(se.id, spans[i].s) - spans[i - 1].e;
+    if (gap >= FED_MIN * MIN) start = spans[i].s;
+  }
+  return start;
+}
+
 function analyze(st, now) {
   const p = st.profile, se = st.session;
   const drinks = se ? se.drinks : [];
@@ -339,21 +352,26 @@ function analyze(st, now) {
   const spans = drinks.map(drinkSpan);
   const t0 = Math.floor((empty ? now : Math.min(...spans.map(x => x.s))) / MIN) * MIN - 10 * MIN;
   const kNow = Math.max(1, Math.floor((now - t0) / MIN));
-  const fedIdx = meal ? ((se ? se.start : now) + FED_MIN * MIN - t0) / MIN : -Infinity, fedAhead = fedIdx - kNow;
+  const outing = currentStart(se, spans, now);
+  const mealFrom = Math.floor((outing - t0) / MIN);
+  const fedIdx = meal ? (outing + FED_MIN * MIN - t0) / MIN : -Infinity, fedAhead = fedIdx - kNow;
   const n = kNow + HORIZON;
   const arr = new Float64Array(n);
   for (const x of spans) addGrams(arr, t0, x.s, x.e, x.g);
 
   const traj = pts.map(() => new Float32Array(n));
   const atNow = pts.map((pt, j) => {
-    const r = run(pt, arr, 0, kNow, 0, 0, (i, C) => { traj[j][i] = C; }, fedIdx);
+    const record = (i, C) => { traj[j][i] = C; };
+    // Carry the earlier alcohol through the boundary without applying tonight's meal to it.
+    const prev = run(pt, arr, 0, mealFrom, 0, 0, record);
+    const r = run(pt, arr, mealFrom, kNow, prev.S, prev.C, record, fedIdx);
     run(pt, arr, kNow, n, r.S, r.C, (i, C) => { traj[j][i] = C; }, fedIdx);
     return r;
   });
-  const [p50] = columnQuantiles(traj, n, [0.5]);
+  const [p10, p50, p90] = columnQuantiles(traj, n, [0.1, 0.5, 0.9]);
   const med = p50[kNow - 1];
   const slope = (p50[kNow - 1] - p50[Math.max(0, kNow - 11)]) / (Math.min(10, kNow - 1) || 1) * 60;
-  const hours = se ? (now - se.start) / HOUR : 0;
+  const hours = (now - outing) / HOUR;
 
   const fut = arr.slice(kNow); // grams per minute from now on
   const type = st.prefs.lastType, D = DRINKS[type];
@@ -527,7 +545,7 @@ function analyze(st, now) {
   else state = due ? 'go' : 'wait';
 
   return {
-    empty, mode, planned: one ? choice : null, pinned: !!pin, band: b, state, t0, kNow, p50, pl10, pl50, pl90, plan: plan.times, whatIf, med, slope,
+    empty, mode, planned: one ? choice : null, pinned: !!pin, band: b, state, t0, outing, kNow, p10, p50, p90, pl10, pl50, pl90, plan: plan.times, whatIf, med, slope,
     fed: kNow < fedIdx, feel: feelLevel(med, slope, hours, b), nightEnd: Math.min(now, Math.max(lastEnd, t0 + (kLast + 1) * MIN)),
     tNext, sip, active, zoneMin, overMin, peak, pourDur: plan.dur0 > D.dur ? plan.dur0 : null,
   };
