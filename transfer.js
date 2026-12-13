@@ -1,5 +1,5 @@
 'use strict';
-// Both directions use the same allowlist. Never serialize the whole IndexedDB state.
+// One allowlist for both directions.
 window.wireTransfer = function ({ getState, persist, setTheme, fillDrawer, refresh }) {
   const G = window.Ganbei;
   const integer = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;

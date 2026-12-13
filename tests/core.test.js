@@ -431,13 +431,16 @@ test('one future serving is forecast only and expires without being logged', () 
   assert.deepEqual(one.plan, [at]);
   st.prefs.forecast.portion = 1;
   assert.ok(Math.max(...one.pl50) > Math.max(...G.analyze(st, NOW).pl50));
-  assert.deepEqual(G.analyze(st, at).plan, []);
   assert.equal(st.session, null);
+  assert.equal(G.analyze(st, at).mode, 'auto');
   G.addDrink(st, 'wine', NOW);
-  assert.equal(G.analyze(st, NOW).mode, 'none');
-  assert.equal(st.session.drinks.length, 1);
-  st.prefs.forecast = { mode: 'auto' };
+  assert.equal(st.prefs.forecast, undefined);
   assert.equal(G.analyze(st, NOW).mode, 'auto');
+  assert.equal(st.session.drinks.length, 1);
+  st.prefs.forecast = { mode: 'none' };
+  const none = G.analyze(st, NOW + 45 * M); // the wine is finished
+  assert.equal(none.mode, 'none');
+  assert.equal(none.state, 'track');
 });
 
 test('12-hour wine backfill leaves the recent meal and current BAC distribution intact', () => {
@@ -458,12 +461,14 @@ test('12-hour wine backfill leaves the recent meal and current BAC distribution 
   }
 });
 
-test('an old glass alone rounds to zero now, and entering it first preserves the later meal', () => {
+test('an old glass alone rounds to zero now, and a meal counts where it is logged', () => {
   const st = fresh();
   G.insertDrink(st, 'wine', NOW - 12 * H, NOW);
   const old = G.analyze(st, NOW);
   assert.equal(G.bac(old.p90[old.kNow - 1]), '.000');
   G.insertDrink(st, 'beer', NOW - H, NOW);
+  assert.equal(G.analyze(st, NOW).fed, false); // Ate sits with the first glass, 12h back
+  G.moveMeal(st, st.session.meals[0].id, NOW - 90 * M, NOW);
   assert.equal(G.analyze(st, NOW).fed, true);
 });
 
@@ -491,4 +496,46 @@ test('BAC bands stay ordered and finite through absorption and clearance', () =>
     }
     assert.ok(a.peak > 0 && a.peak <= G.grams(d) / (14 / G.personal(st.profile, false).perDrink) * 1.2);
   }
+});
+
+test('a late meal lowers what comes after it, and only after it', () => {
+  const peakAfter = withMeal => {
+    const st = fresh();
+    st.prefs.meal = false;
+    G.addDrink(st, 'beer', NOW - 2 * H);
+    if (withMeal) G.addMeal(st, NOW - 10 * M, NOW);
+    G.addDrink(st, 'cocktail', NOW);
+    const a = G.analyze(st, NOW);
+    return { now: a.med, before: a.p50[a.kNow - 30], peak: Math.max(...a.pl50) };
+  };
+  const fasted = peakAfter(false), fed = peakAfter(true);
+  assert.equal(fed.before, fasted.before);
+  assert.ok(fed.peak < fasted.peak - 0.003);
+});
+
+test('Ate places one meal at the first glass; No food clears every meal', () => {
+  const st = fresh();
+  G.insertDrink(st, 'beer', NOW - H, NOW);
+  assert.deepEqual(st.session.meals.map(m => m.at), [NOW - H]);
+  G.insertDrink(st, 'wine', NOW - 3 * H, NOW);
+  assert.deepEqual(st.session.meals.map(m => m.at), [NOW - H]); // a backfill never moves it
+  G.addMeal(st, NOW - 10 * M, NOW);
+  G.setAte(st, false, NOW);
+  assert.equal(st.session.meals.length, 0);
+  assert.equal(G.tonight(st).meal, false);
+  G.setAte(st, true, NOW);
+  assert.deepEqual(st.session.meals.map(m => m.at), [NOW - 3 * H]);
+});
+
+test('a meal logged before the first drink joins the night', () => {
+  const st = fresh();
+  st.prefs.meal = false;
+  G.beginNight(st, NOW - H);
+  G.addMeal(st, NOW - 40 * M, NOW);
+  assert.equal(G.analyze(st, NOW).fed, true);
+  G.addDrink(st, 'beer', NOW);
+  assert.deepEqual(st.session.meals.map(m => m.at), [NOW - 40 * M]);
+  assert.equal(st.prefs.meals, undefined);
+  G.archive(st, G.analyze(st, NOW + 5 * H));
+  assert.deepEqual(st.history[0].meals, [NOW - 40 * M]);
 });

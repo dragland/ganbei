@@ -57,7 +57,7 @@
       <input type="time" id="drinkClock" aria-label="Drink time" required>
       <output id="drinkDay" for="drinkClock"></output>
     </div>
-    <div class="seg" id="timePresets" aria-label="Time ago" hidden>
+    <div class="seg" id="timePresets" aria-label="Time ago">
       <button data-ago="0">Now</button><button data-ago="30">30m</button>
       <button data-ago="60">1h</button><button data-ago="120">2h</button>
       <button data-ago="180">3h</button><button data-ago="240">4h</button>
@@ -77,12 +77,11 @@
   <div id="portionControls">
     <div class="seg" aria-label="Portion of a glass">
       <button data-portion="0.25">¼</button><button data-portion="0.5">½</button>
-      <button data-portion="0.75">¾</button><button data-portion="1">1×</button>
-      <button data-portion="1.5">1.5×</button><button data-portion="2">2×</button>
+      <button data-portion="0.75">¾</button><button data-portion="1">1</button>
+      <button data-portion="1.5">1½</button><button data-portion="2">2</button>
     </div>
     <div class="planRow">
-      <input type="range" id="portionScale" aria-label="Serving multiplier" min="0.01" max="5" step="0.01">
-      <label><input id="portionValue" aria-label="Exact multiplier" type="number" min="0.01" max="5" step="0.01" inputmode="decimal"> ×</label>
+      <input type="range" id="portionScale" aria-label="Glasses" min="0.1" max="3" step="0.05">
     </div>
     <p class="fine" id="portionNote"></p>
   </div>
@@ -143,9 +142,9 @@
   <div class="infoBody">
     <div class="infoItem"><i class="sw curve"></i><div><b>Your curve</b><p>The curve estimates BAC from your entries and profile. The haze shows the middle 80% of simulated forecasts. Actual BAC can fall outside it.</p></div></div>
     <div class="infoItem"><i class="sw zone"></i><div><b>The zone</b><p>Where your nights go best. Drag its edges, or tap yourself to say how it feels.</p></div></div>
-    <div class="infoItem"><i class="sw next"></i><div><b>The plan</b><p>Tap Future drinks for automatic rounds, one planned drink, or none. Scrub to preview. Drag a glass into the future to set up a plan. Plans never add to your log.</p></div></div>
-    <div class="infoItem"><i class="sw record"></i><div><b>Glasses</b><p>Tap a glass, then tap a preset to log it. For a missed drink, tap Earlier, set the clock time, then choose the portion. Or use the slider or number field and tap Add drink. Swipe sideways across the glasses to browse a long night. Drag one onto the graph to place it in time. Drag a logged glass left or right just above the time labels to move it; tap it to resize or remove. Counted as standard drinks: a cocktail is a bit more than one, a bottle of soju 2½, sipped over an hour or until your next drink.</p></div></div>
-    <div class="infoItem"><i class="sw food"></i><div><b>Food</b><p>Ate models a meal at the beginning of this outing. Earlier entries separated by a long gap still count toward BAC, but do not move the meal back.</p></div></div>
+    <div class="infoItem"><i class="sw next"></i><div><b>The plan</b><p>Rounds timed to land as the last one fades. Scrub to preview; drag a glass into the future, or tap Future drinks, to plan one.</p></div></div>
+    <div class="infoItem"><i class="sw record"></i><div><b>Glasses</b><p>Tap a glass, then how much. Drag one onto the graph to place it in time; swipe across them to look back. Tap a logged glass to change or remove it. Counted as standard drinks: a cocktail is a bit more than one, a bottle of soju 2½, sipped over an hour or until your next drink.</p></div></div>
+    <div class="infoItem"><i class="sw food"></i><div><b>Food</b><p>A meal slows and lowers what follows for about three hours, shown as a line under the time axis. Ate puts one where the night starts; tap Meal, or drag it onto the graph, for any other.</p></div></div>
     <div class="you">
       <div class="q">Your numbers</div>
       <div class="youGrid">
