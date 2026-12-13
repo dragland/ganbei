@@ -40,6 +40,7 @@
   </main>
 
   <footer>
+    <button id="forecastBtn"><span>Future drinks</span><b id="forecastSummary"></b><span aria-hidden="true">›</span></button>
     <div id="drinkStrip" class="drinkStrip"></div>
   </footer>
 </div>
@@ -48,11 +49,33 @@
 
 <div id="drinkSheet" class="sheet" hidden>
   <h3 id="drinkSheetTitle"></h3>
-  <div class="seg" aria-label="Portion of a glass">
-    <button data-portion="0.25">¼</button><button data-portion="0.5">½</button>
-    <button data-portion="0.75">¾</button><button data-portion="1">Full</button>
+  <div id="forecastOptions" hidden>
+    <div class="seg" id="forecastMode">
+      <button data-v="auto">Auto</button><button data-v="one">One drink</button><button data-v="none">None</button>
+    </div>
+    <p class="fine" id="forecastHint"></p>
+    <div class="planRow" id="forecastFields">
+      <select id="forecastType" aria-label="Drink"></select>
+      <label>In <input id="forecastDelay" type="number" inputmode="numeric" min="1" max="180" step="1"> min</label>
+      <output id="forecastTime"></output>
+    </div>
   </div>
-  <div class="row"><button id="removeDrink" data-act="remove" class="danger">Remove</button></div>
+  <div id="portionControls">
+    <div class="seg" aria-label="Portion of a glass">
+      <button data-portion="0.25">¼</button><button data-portion="0.5">½</button>
+      <button data-portion="0.75">¾</button><button data-portion="1">1×</button>
+      <button data-portion="1.5">1.5×</button><button data-portion="2">2×</button>
+    </div>
+    <div class="planRow">
+      <input type="range" id="portionScale" aria-label="Serving multiplier" min="0.01" max="5" step="0.01">
+      <label><input id="portionValue" aria-label="Exact multiplier" type="number" min="0.01" max="5" step="0.01" inputmode="decimal"> ×</label>
+    </div>
+    <p class="fine" id="portionNote"></p>
+  </div>
+  <div class="row">
+    <button id="removeDrink" data-act="remove" class="danger">Remove</button>
+    <button id="saveDrink">Save</button>
+  </div>
 </div>
 
 <div id="feelSheet" class="sheet" hidden>
@@ -106,8 +129,8 @@
   <div class="infoBody">
     <div class="infoItem"><i class="sw curve"></i><div><b>Your curve</b><p>Drinks take 20–60 minutes to land and clear at a steady rate. The haze is the range for bodies like yours.</p></div></div>
     <div class="infoItem"><i class="sw zone"></i><div><b>The zone</b><p>Where your nights go best. Drag its edges, or tap yourself to say how it feels.</p></div></div>
-    <div class="infoItem"><i class="sw next"></i><div><b>The plan</b><p>Rounds timed to land as the last one fades. Drag the next one anywhere; the rest follows.</p></div></div>
-    <div class="infoItem"><i class="sw record"></i><div><b>Glasses</b><p>Tap a glass and choose a portion. Swipe sideways across the glasses to browse a long night. Drag one onto the graph to place it in time. Slide a logged one to move it; tap it to resize or remove. Counted as standard drinks: a cocktail is a bit more than one, a bottle of soju 2½, sipped over an hour or until your next drink.</p></div></div>
+    <div class="infoItem"><i class="sw next"></i><div><b>The plan</b><p>Tap Future drinks for automatic rounds, one planned drink, or none. Scrub to preview. Drag a glass into the future to set up a plan. Plans never add to your log.</p></div></div>
+    <div class="infoItem"><i class="sw record"></i><div><b>Glasses</b><p>Tap a glass, then tap a preset to log it. Or use the slider or number field and tap Add drink. Swipe sideways across the glasses to browse a long night. Drag one onto the graph to place it in time. Drag a logged glass left or right just above the time labels to move it; tap it to resize or remove. Counted as standard drinks: a cocktail is a bit more than one, a bottle of soju 2½, sipped over an hour or until your next drink.</p></div></div>
     <div class="infoItem"><i class="sw food"></i><div><b>Food</b><p>A meal before the night slows the first few hours of drinks and lowers their peaks by about a third. After that, they hit like an empty stomach.</p></div></div>
     <div class="you">
       <div class="q">Your numbers</div>

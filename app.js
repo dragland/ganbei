@@ -132,6 +132,9 @@ function render() {
   $$('.seg[data-name=vibe]').forEach(s => markSeg(s, t.zone ? 'mine' : t.vibe));
 
   $('tonightChip').textContent = G.nightOpen(st, Date.now()) ? `${t.meal ? 'Ate' : 'No food'} · ${zr ? `${zr} ${drinks(zr)}` : bar.vibes[t.vibe]}` : 'Start a night';
+  $('forecastSummary').textContent = an.planned
+    ? `${G.portion(an.planned)}× ${DRINKS[an.planned.type].label} · ${G.hm(an.tNext)}`
+    : an.mode === 'none' ? 'None' : 'Auto';
   $('glassBtn').hidden = !an.active;
   fitName();
 
@@ -162,7 +165,7 @@ function hero() {
   const now = Date.now(), bar = BAR(), b = an.band, s = an.state;
   let eyebrow = '', big = '', sub = '', tone = '';
   if (place && place.mode === 'plan' && explore) {
-    eyebrow = 'Next round'; big = clock(place.t); sub = explore.text;
+    eyebrow = 'Release to plan'; big = clock(place.t); sub = explore.text;
   } else if (place && place.on) {
     big = place.mode === 'now' ? 'Now' : clock(place.t);
     sub = place.an ? `${place.mode === 'now' ? '' : ago(place.t) + ' · '}puts you at ${G.bac(place.an.med)}` : '';
@@ -175,7 +178,10 @@ function hero() {
   } else if (explore && explore.past) {
     eyebrow = 'Earlier'; big = clock(explore.t); sub = explore.text;
   } else if (explore) {
-    eyebrow = 'Next round'; big = clock(explore.t); sub = explore.text;
+    eyebrow = 'Preview only'; big = clock(explore.t); sub = explore.text;
+  } else if (an.planned && s !== 'ease') {
+    eyebrow = 'Planned · not logged'; big = clock(an.tNext);
+    sub = `${G.portion(an.planned)}× ${DRINKS[an.planned.type].label}`;
   } else if (s === 'ready') {
     eyebrow = 'Welcome to'; big = bar.name;
   } else if (s === 'wait') {
@@ -311,7 +317,7 @@ function draw() {
   const fut = explore && !explore.past;
   const ahead = fut ? explore.res.curve : an.pl50;
   const lo = fut ? explore.res.lo : an.pl10, hi = fut ? explore.res.hi : an.pl90;
-  const over = an.state === 'done', next = over ? null : an.tNext;
+  const over = an.state === 'done' && !an.planned, next = over ? null : an.tNext;
   const rounds = fut ? [explore.t, ...explore.res.plan] : over ? [] : an.plan;
   {
     const had = st.session ? st.session.drinks.reduce((s, d) => s + G.grams(d) / 14, 0) : 0;
@@ -393,7 +399,7 @@ function draw() {
   c.beginPath(); c.moveTo(0, plotB + .5); c.lineTo(W, plotB + .5); c.stroke();
   const marks = [];
   (st.session ? st.session.drinks : []).forEach(d => { if (d.start >= x0) marks.push({ x: X(d.start), type: d.type, d }); });
-  rounds.forEach(t => { if (t <= x1) marks.push({ x: X(t), type: fut ? explore.type : st.prefs.lastType, planned: true }); });
+  rounds.forEach(t => { if (t <= x1) marks.push({ x: X(t), type: fut ? explore.type : (an.planned?.type || st.prefs.lastType), planned: true }); });
   const groups = [];
   marks.sort((a, z) => a.x - z.x).forEach(m => {
     const g = groups[groups.length - 1], placing = m.d && m.d.placing;
@@ -408,9 +414,9 @@ function draw() {
     c.strokeStyle = g.planned ? alpha(col.accent, 0.6) : g.placing ? col.accent : col.ink; c.lineWidth = g.planned ? 1.4 : 1.5;
     c.fillStyle = col.bg; if (!g.planned) c.fill(P2D[m.type]); c.stroke(P2D[m.type]);
     c.restore();
-    const count = g.items.reduce((n, item) => n + (item.d ? G.portion(item.d) : 1), 0);
-    if (count !== 1 || g.items.length > 1) { c.fillStyle = g.planned ? alpha(col.accent, 0.7) : col.muted; c.font = `10px ${col.font}`; c.textAlign = 'left'; c.fillText(`×${count}`, g.x + 7, plotB + 13); }
-    g.items.forEach(it => { if (it.d) hits.push({ x: it.x, y: plotB + 14, d: it.d }); });
+    const count = g.items.reduce((n, item) => n + (item.d ? G.portion(item.d) : (!fut && an.planned ? G.portion(an.planned) : 1)), 0);
+    if (count !== 1 || g.items.length > 1) { c.fillStyle = g.planned ? alpha(col.accent, 0.7) : col.muted; c.font = `10px ${col.font}`; c.textAlign = 'left'; c.fillText(`×${amount(count)}`, g.x + 7, plotB + 13); }
+    if (m.d) hits.push({ x: g.x, y: plotB + 14, d: m.d });
   });
   c.fillStyle = col.muted; c.font = `11px ${col.font}`; c.textAlign = 'center';
   const h0 = new Date(x0); h0.setMinutes(0, 0, 0);
@@ -488,7 +494,7 @@ function exploreAt(x, type) {
     explore = { t, past: true, text: `${feel} · ${G.bac(v)}` };
   } else {
     t = Math.min(t, now + (G.PLAN_MIN - 1) * MIN);
-    const res = an.whatIf(t, type || st.prefs.lastType);
+    const res = an.whatIf(t, type || st.prefs.lastType, !!type || an.mode !== 'auto');
     let verdict;
     if (res.peak > b.ceil) verdict = '<span class="bad">goes over your zone</span>';
     else if (res.peakHi > b.ceil) verdict = '<span class="bad">might tip over</span>';
@@ -591,16 +597,14 @@ async function placeEnd(cancel) {
   if (p.el) p.el.remove();
   if (p.btn) p.btn.classList.remove('lifted');
   explore = null;
-  const se = st.session, now = Date.now();
+  const now = Date.now();
   if (!p.moved && !cancel) {
     openDrinkSheet(p.drink || { type: p.type });
     refresh(); return;
   }
   if (cancel || p.t == null || p.mode === 'cancel') { refresh(); return; }
   if (p.mode === 'plan') {
-    st.prefs.lastType = p.type;
-    if (se && se.drinks.length) se.nextAt = p.t;
-    await persist(); refresh(); buzz(20); return;
+    refresh(); openDrinkSheet({ planning: true, type: p.type, at: p.t }); return;
   }
   if (p.drink) {
     G.moveDrink(st, p.drink.id, p.t, now);
@@ -612,7 +616,7 @@ async function placeEnd(cancel) {
 function wireChart() {
   const cv = $('chart');
   const local = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-  let px = null, py = null, downX = 0, movedFar = false;
+  let px = null, py = null;
   const frame = () => {
     const x = px, y = py; px = py = null;
     if (zoneDrag) { if (y != null) dragZone(y); return; }
@@ -646,22 +650,20 @@ function wireChart() {
         buzz(8); hero(); draw(); return;
       }
     }
-    dragging = true; downX = x; movedFar = false;
+    dragging = true;
     buzz(6); px = x; requestAnimationFrame(frame);
   });
   cv.addEventListener('pointermove', e => {
     if (!e.isPrimary || place?.btn) return;
     if (feelTap) {
       if (Math.hypot(e.clientX - feelTap.x, e.clientY - feelTap.y) <= 12) return;
-      const r = cv.getBoundingClientRect();
-      downX = feelTap.x - r.left; feelTap = false; dragging = true; movedFar = false;
+      feelTap = false; dragging = true;
     }
     if (place) { placeMove(e.clientX, e.clientY); return; }
     const p = local(e);
     if (pan) { const s = geo.scroll; view = Math.max(0, Math.min(s.back, pan.view0 - (p.x - pan.x) / geo.W * s.total)); draw(); return; }
     if (zoneDrag) { const first = py == null; py = p.y; if (first) requestAnimationFrame(frame); return; }
     if (!dragging) return;
-    if (Math.abs(p.x - downX) > 10) movedFar = true;
     const first = px == null; px = p.x;
     if (first) requestAnimationFrame(frame);
   });
@@ -676,13 +678,6 @@ function wireChart() {
     if (zoneDrag) { zoneDrag = null; unpin(); await persist(); refresh(); return; }
     if (!dragging) return;
     dragging = false;
-    const se = st.session;
-    if (movedFar && explore && !explore.past && se && se.drinks.length) {
-      const rec = an.pinned ? null : an.tNext;
-      se.nextAt = rec && Math.abs(explore.t - rec) < 3 * MIN ? null : explore.t;
-      explore = null; await persist(); refresh(); buzz(15);
-      return;
-    }
     exploreTimer = setTimeout(() => { if (!place) { explore = null; hero(); draw(); } }, 1200);
   };
   cv.addEventListener('pointerup', end);
@@ -710,10 +705,39 @@ function buildStrip() {
 let sheetDrink = null;
 function openDrinkSheet(d) {
   sheetDrink = d;
-  $('drinkSheetTitle').textContent = `${d.id ? 'Edit' : 'Add'} ${DRINKS[d.type].label} · ${d.start ? G.hm(d.start) : 'now'}`;
-  $$('#drinkSheet [data-portion]').forEach(b => b.classList.toggle('on', !!d.id && +b.dataset.portion === G.portion(d)));
+  $('drinkSheetTitle').textContent = d.planning ? 'Future drinks'
+    : `${d.id ? 'Edit' : 'Add'} ${DRINKS[d.type].label} · ${d.start ? G.hm(d.start) : 'now'}`;
+  $('forecastOptions').hidden = !d.planning;
   $('removeDrink').hidden = !d.id;
+  $('forecastType').value = d.type;
+  $('forecastDelay').value = d.at ? Math.max(1, Math.round((d.at - Date.now()) / MIN)) : 30;
+  markSeg($('forecastMode'), d.at ? 'one' : an.mode);
+  $('portionValue').value = G.portion(d);
+  syncPortion();
   openSheet('drinkSheet');
+}
+
+function syncPortion() {
+  const d = sheetDrink, mode = $('forecastMode').dataset.value;
+  const custom = d.planning && mode === 'one';
+  const type = d.planning ? $('forecastType').value : d.type;
+  const size = $('portionValue').valueAsNumber, valid = G.validPortion(size);
+  const delay = $('forecastDelay').valueAsNumber;
+  const timed = Number.isInteger(delay) && delay >= 1 && delay <= G.PLAN_MIN;
+  $('forecastFields').hidden = !custom;
+  $('portionControls').hidden = d.planning && !custom;
+  $('forecastHint').textContent = {
+    auto: `Estimate future rounds using full servings of your last drink (${DRINKS[st.prefs.lastType].label}). Nothing is logged automatically.`,
+    one: 'Show one future drink. Log it yourself when you start. The plan clears at that time or when you log a new pour.',
+    none: 'Show only what you’ve logged. No future rounds or countdowns.'
+  }[mode];
+  $('forecastTime').textContent = timed ? G.hm(Date.now() + delay * MIN) : '1–180 min';
+  if (valid) $('portionScale').value = size;
+  $$('#drinkSheet [data-portion]').forEach(b => b.classList.toggle('on', +b.dataset.portion === size));
+  const n = amount(size * DRINKS[type].g / 14);
+  $('portionNote').textContent = valid ? `${size}× ${DRINKS[type].label} · ${n} standard ${drinks(n)}` : 'Enter 0.01 to 5, with up to two decimals.';
+  $('saveDrink').disabled = d.planning ? custom && (!valid || !timed) : !valid;
+  $('saveDrink').textContent = d.planning ? 'Save plan' : d.id ? 'Save changes' : 'Add drink';
 }
 
 function setTheme(t, save = true) {
@@ -853,6 +877,11 @@ function wire() {
     Notification.requestPermission().then(() => { lastNotif = ''; refresh(); fillDrawer(); });
   };
 
+  $('forecastType').innerHTML = ORDER.map(k => `<option value="${k}">${DRINKS[k].label}</option>`).join('');
+  $('forecastBtn').onclick = () => openDrinkSheet({ planning: true, type: st.prefs.lastType, ...an.planned });
+  $('portionScale').oninput = e => { $('portionValue').value = e.target.value; syncPortion(); };
+  for (const id of ['portionValue', 'forecastType', 'forecastDelay']) $(id).oninput = syncPortion;
+
   // Android can retarget the opening tap's synthetic click to a newly visible portion.
   let pressed = null;
   $('drinkSheet').onpointerdown = e => { pressed = e.target; };
@@ -862,9 +891,28 @@ function wire() {
     pressed = null;
     if (!intentional) return;
     const se = st.session;
-    const size = +e.target.dataset.portion;
     if (!sheetDrink) return;
-    if (size) {
+    if (e.target.dataset.v) {
+      markSeg($('forecastMode'), e.target.dataset.v); syncPortion(); return;
+    }
+    if (e.target.dataset.portion) {
+      $('portionValue').value = e.target.dataset.portion;
+      syncPortion();
+      if (sheetDrink.planning) return;
+    }
+    if (e.target.id === 'saveDrink' || e.target.dataset.portion) {
+      if ($('saveDrink').disabled) return;
+      const size = $('portionValue').valueAsNumber;
+      if (sheetDrink.planning) {
+        const mode = $('forecastMode').dataset.value;
+        unpin();
+        st.prefs.forecast = mode === 'one' ? {
+          mode, type: $('forecastType').value, portion: size,
+          at: Date.now() + $('forecastDelay').valueAsNumber * MIN,
+        } : { mode };
+        view = 0; explore = null; sheetDrink = null;
+        await persist(); closeSheets(); refresh(); return;
+      }
       const { id, type, start } = sheetDrink;
       const now = Date.now();
       let target = id;
@@ -875,7 +923,7 @@ function wire() {
         askNotif();
       }
       G.setPortion(st, target, size);
-      sheetDrink = null; closeSheets(); buzz(15); await persist(); refresh(); return;
+      sheetDrink = null; buzz(15); await persist(); closeSheets(); refresh(); return;
     }
     if (e.target.dataset.act !== 'remove' || !sheetDrink.id || !se) return;
     const gone = G.removeDrink(st, sheetDrink.id, Date.now());

@@ -390,15 +390,38 @@ test('portions scale intake, survive moves and archiving, and default to full', 
   const st = fresh();
   const d = G.insertDrink(st, 'beer', NOW - 40 * M, NOW);
   assert.equal(G.grams(d), 14);
+  assert.equal(G.portion({ type: 'beer' }), 1);
   const full = G.analyze(st, NOW).peak;
-  for (const value of [0.25, 0.5, 0.75]) {
+  for (const value of [0.01, 0.25, 0.5, 0.75, 5, 1.5, 1.37]) {
     G.setPortion(st, d.id, value);
     assert.equal(G.grams(d), 14 * value);
-    assert.ok(G.analyze(st, NOW).peak < full);
+    const peak = G.analyze(st, NOW).peak;
+    assert.ok(value < 1 ? peak < full : peak > full);
   }
-  G.setPortion(st, d.id, -1);
+  for (const invalid of [-1, 0, 5.01, NaN, Infinity]) {
+    G.setPortion(st, d.id, invalid);
+    assert.equal(G.portion(d), 1.37);
+  }
   G.moveDrink(st, d.id, NOW - 45 * M, NOW);
+  assert.equal(G.portion(st.session.drinks[0]), 1.37);
   G.archive(st, G.analyze(st, NOW));
-  assert.equal(st.history[0].log[0].portion, 0.75);
+  assert.equal(st.history[0].log[0].portion, 1.37);
   assert.deepEqual(st.history[0].drinks, ['beer']);
+});
+
+test('one future serving is forecast only and expires without being logged', () => {
+  const st = fresh();
+  const at = NOW + 30 * M;
+  st.prefs.forecast = { mode: 'one', type: 'beer', portion: 1.5, at };
+  const one = G.analyze(st, NOW);
+  assert.deepEqual(one.plan, [at]);
+  st.prefs.forecast.portion = 1;
+  assert.ok(Math.max(...one.pl50) > Math.max(...G.analyze(st, NOW).pl50));
+  assert.deepEqual(G.analyze(st, at).plan, []);
+  assert.equal(st.session, null);
+  G.addDrink(st, 'wine', NOW);
+  assert.equal(G.analyze(st, NOW).mode, 'none');
+  assert.equal(st.session.drinks.length, 1);
+  st.prefs.forecast = { mode: 'auto' };
+  assert.equal(G.analyze(st, NOW).mode, 'auto');
 });

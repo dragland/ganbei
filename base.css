@@ -209,3 +209,19 @@ body[data-state=placing] .stateBig { color: var(--ink); text-shadow: none; }
   .barArt { top: 12px; width: 84px; margin-left: -42px; }
   .step .gh { display: none; }
 }
+
+#forecastBtn, .planRow, .planRow label { display: flex; align-items: center; gap: 8px; }
+#forecastBtn { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius); font-size: 13px; }
+#forecastSummary { margin-left: auto; color: var(--accent); font-weight: 500; }
+#drinkSheet { max-height: 92dvh; overflow: auto; }
+.planRow { margin-top: 10px; justify-content: space-between; font-size: 14px; }
+.planRow input, .planRow select { color: var(--ink); background: var(--sheet-bg); font: inherit; font-size: 16px; border: 1px solid var(--line); border-radius: var(--radius); height: 44px; text-align: center; min-width: 0; }
+.planRow input[type=number] { width: 68px; appearance: textfield; }
+.planRow input::-webkit-inner-spin-button { appearance: none; }
+.planRow input[type=range] { flex: 1; accent-color: var(--accent); }
+#forecastFields { flex-wrap: wrap; }
+#forecastFields select { flex: 1; }
+#forecastTime { color: var(--accent); }
+#drinkSheet .fine { font-size: 13px; }
+#saveDrink { background: var(--sel-bg); color: var(--sel-ink); }
+#saveDrink:disabled { opacity: .5; }
