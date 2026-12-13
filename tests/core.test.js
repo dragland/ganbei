@@ -54,6 +54,20 @@ test('logging a round from three hours ago does not end the night', () => {
   assert.ok(st.session);
 });
 
+test('backfilling a beer five hours ago keeps the recent pour active', () => {
+  const st = fresh(), earlier = NOW - 5 * H;
+  const recent = G.addDrink(st, 'wine', NOW - 5 * M);
+  const beer = G.insertDrink(st, 'beer', earlier, NOW);
+  assert.deepEqual(st.session.drinks, [beer, recent]);
+  assert.equal(st.session.start, earlier);
+  assert.equal(st.session.touched, NOW);
+  assert.equal(beer.start, earlier);
+  assert.equal(beer.end, earlier + G.DRINKS.beer.dur * M);
+  assert.equal(recent.start, NOW - 5 * M);
+  assert.equal(G.analyze(st, NOW).active, recent);
+  assert.equal(G.rollover(st, NOW + M), null);
+});
+
 test('a slow evening stays one night', () => {
   const st = fresh();
   G.addDrink(st, 'beer', NOW);
