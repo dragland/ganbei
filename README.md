@@ -28,3 +28,9 @@ Any static HTTPS host works; a service worker needs a secure origin, and `localh
 ## License
 
 Code: MIT, see `LICENSE`. Fonts in `fonts/` are under the SIL Open Font License; see `fonts/OFL.txt`.
+
+## Portions and settings
+
+Swipe sideways across the drink buttons to scroll a long timeline. Tap a glass or drop it on a past time, then choose ¼, ½, ¾ or Full. Tap a logged glass to change its portion. Each portion scales the alcohol in that serving. Future plans and the lock-screen +1 button still mean a full serving.
+
+Settings are saved in this browser on this site. In the menu, Export downloads a private JSON file containing your profile, calibration and preferences. Use Import on another installation, including during setup. Neither drinks nor history travel with this file. Changes after import stay local.

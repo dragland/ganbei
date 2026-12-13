@@ -56,6 +56,8 @@ async function boot() {
   }
   buildStrip();
   wire();
+  window.wireTransfer({ getState: () => st, persist, setTheme, fillDrawer, refresh });
+  $('restorePrefs').onclick = () => $('importPrefs').click();
   refresh();
   gate(true);
   setInterval(tick, 1000);
@@ -944,6 +946,7 @@ function gate(resumed) {
 }
 
 function startOnboard(steps) {
+  $('restorePrefs').hidden = steps !== FIRST;
   const p = st.profile || {};
   ob = {
     steps, i: 0, bar: steps === FIRST ? null : theme(),
