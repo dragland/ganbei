@@ -31,7 +31,7 @@ Code: MIT, see `LICENSE`. Fonts in `fonts/` are under the SIL Open Font License;
 
 ## Portions and settings
 
-Swipe sideways across the drink buttons to scroll a long timeline. Tap a glass or drop it on a past time, then tap a preset from ¼ to 2×. For a missed drink, tap Earlier before choosing a portion. Pick a time ago or enter the clock time. A clock time later than now means yesterday. For a custom amount, slide or enter 0.01–5× and tap Add drink. Tap a logged glass to change its portion. Each portion scales the alcohol in that serving. Drag an existing glass sideways just above the clock labels to change its time. The lock-screen +1 button means one full serving.
+Swipe sideways across the drink buttons to scroll a long timeline. Tap a glass or drop it on a past time, then tap a preset from ¼ to 2×. For a missed drink, tap Earlier before choosing a portion. Enter the clock time, or tap Time ago for shortcuts. A clock time later than now means yesterday. For a custom amount, slide or enter 0.01–5× and tap Add drink. Tap a logged glass to change its portion. Each portion scales the alcohol in that serving. Drag an existing glass sideways just above the clock labels to change its time. The lock-screen +1 button means one full serving.
 
 Future drinks controls the dotted forecast for tonight. Auto estimates rounds using your last drink type. One drink projects a single serving of your chosen type and size in 1–180 minutes. None shows the curve from your log alone. Chart scrubbing only previews. Dropping a glass in the future opens the planner. Save plan never adds a drink to the log.
 

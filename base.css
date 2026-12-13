@@ -231,4 +231,6 @@ body[data-state=placing] .stateBig { color: var(--ink); text-shadow: none; }
 .drinkHeading:has(#earlier[hidden]) h3 { margin-inline: auto; }
 #earlier { flex: none; color: var(--accent); padding: 12px 8px; margin: -8px 0; font-size: 14px; text-decoration: underline; text-underline-offset: 4px; }
 #drinkDay { font-size: 13px; color: var(--muted); }
-#drinkClock { padding: 0 8px; }
+#drinkWhen .clockRow { margin: 0; flex-wrap: wrap; }
+#drinkClock { flex: 1; min-width: 160px; height: 56px; color-scheme: dark; padding: 0 10px; font-size: 23px; color: var(--accent); }
+#timePresets { margin-top: 10px; }

@@ -716,17 +716,28 @@ function showDrinkTime(start, minutes) {
   const when = new Date(start || Date.now());
   const today = when.toDateString() === new Date().toDateString();
   $('drinkClock').value = `${pad(when.getHours())}:${pad(when.getMinutes())}`;
-  $('drinkDay').textContent = start ? `${today ? 'Today' : 'Yesterday'} · ${ago(start)}` : 'Now';
+  const date = when.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  $('drinkDay').textContent = `${today ? 'Today' : 'Yesterday'} · ${date}`;
   $$('#timePresets button').forEach(b => b.classList.toggle('on', +b.dataset.ago === minutes));
-  const { id, type } = sheetDrink;
-  $('drinkSheetTitle').textContent = `${id ? 'Edit' : 'Add'} ${DRINKS[type].label} · ${start ? G.hm(start) : 'now'}`;
-  $('earlier').textContent = start || id ? 'Change time' : 'Earlier';
+  updateTimeHeading();
+}
+
+function updateTimeHeading() {
+  const { id, type, start } = sheetDrink;
+  const closed = $('drinkWhen').hidden;
+  const label = `${id ? 'Edit' : 'Add'} ${DRINKS[type].label}`;
+  $('drinkSheetTitle').textContent = closed ? `${label} · ${start ? G.hm(start) : 'now'}` : label;
+  $('earlier').textContent = closed ? (start || id ? 'Change time' : 'Earlier')
+    : $('timePresets').hidden ? 'Time ago' : 'Hide shortcuts';
+  const panel = closed ? 'drinkWhen' : 'timePresets';
+  $('earlier').setAttribute('aria-controls', panel);
+  $('earlier').setAttribute('aria-expanded', String(!$(panel).hidden));
 }
 
 function openDrinkSheet(d) {
   sheetDrink = { ...d };
   $('earlier').hidden = !!d.planning;
-  $('earlier').setAttribute('aria-expanded', 'false');
+  $('timePresets').hidden = true;
   $('drinkWhen').hidden = true;
   if (d.planning) $('drinkSheetTitle').textContent = 'Future drinks';
   else showDrinkTime(d.start, d.start ? null : 0);
@@ -930,8 +941,13 @@ function wire() {
     const se = st.session;
     if (!sheetDrink) return;
     if (e.target.id === 'earlier') {
-      $('drinkWhen').hidden = !$('drinkWhen').hidden;
-      $('earlier').setAttribute('aria-expanded', String(!$('drinkWhen').hidden));
+      if ($('drinkWhen').hidden) {
+        $('drinkWhen').hidden = false;
+        if (!sheetDrink.start) showDrinkTime(null, 0);
+      } else {
+        $('timePresets').hidden = !$('timePresets').hidden;
+      }
+      updateTimeHeading();
       return;
     }
     if (e.target.dataset.ago != null) {
