@@ -51,10 +51,10 @@ body[data-state=go] .stateBig { color: var(--accent); }
 .seg[data-name=vibe] button small { display: block; margin-top: 2px; font-size: 11px; line-height: 14px; opacity: .85; letter-spacing: .04em; }
 .seg.wide { width: 100%; }
 
-.chartWrap { position: relative; flex: 1; min-height: 230px; margin: 6px 0 4px; }
+.chartWrap { position: relative; flex: 1; min-height: 230px; margin: 6px 0 0; }
 #chart { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
-footer { flex: none; padding: 10px 0 calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
+footer { flex: none; padding: 0 0 calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
 .drinkStrip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; touch-action: none; }
 .drinkStrip button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 70px; border-radius: var(--radius); color: var(--muted); transition: color .15s, transform .08s; position: relative; }
 .drinkStrip button:active { transform: scale(.9); color: var(--ink); }

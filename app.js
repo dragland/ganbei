@@ -23,7 +23,7 @@ let st, an = null, reg = null, lastNotif = '', hits = [];
 let explore = null, geo = null, dragging = false, exploreTimer = null, zoneDrag = null;
 let place = null;
 let note = null, feelTap = false, sheetAt = 0;
-const SCROLL_H = 48; // Full touch target, including the space around the track.
+const SCROLL_H = 30; // the scrollbar's row under the hours, always reserved so nothing moves when it appears
 let view = 0, pan = null, panAt = 0; // view: ms scrolled back from live
 let cap = null, capLast = 0;
 const CAP = { text: 'how’s it feel?', type: 60, hold: 7000, fade: 700, every: 10 * MIN };
@@ -288,7 +288,7 @@ function draw() {
   view = Math.min(view, back);
   const scroll = back > 0 ? { tS, back, live0: x0, L: x1 - x0, total: x1 - tS } : null;
   x0 -= view; x1 -= view;
-  const plotT = scroll ? SCROLL_H + 6 : 14, plotB = H - 44;
+  const plotT = 14, plotB = H - 58;
   const idx = t => Math.floor((t - an.t0) / MIN);
   let need = Math.max(b.ceil, b.far * 0.9);
   for (let t = x0; t <= x1; t += 5 * MIN) {
@@ -304,7 +304,7 @@ function draw() {
   const tx = i => an.t0 + (i + 1) * MIN;
   const iA = Math.max(0, idx(x0)), iB = Math.min(an.p50.length - 1, idx(x1)), iN = an.kNow - 1;
   const plates = { ceil: { x: W - 52, y: Y(b.ceil) - 9 }, floor: { x: W - 52, y: Y(b.floor) - 9 } };
-  geo = { x0, x1, W, plotB, plotT, ymax, X, Y, idx, plates, scroll };
+  geo = { x0, x1, W, H, plotB, plotT, ymax, X, Y, idx, plates, scroll };
 
   BAR().scenery(c, W, plotT, plotB, Y, b, col);
 
@@ -441,7 +441,7 @@ function draw() {
   const h0 = new Date(x0); h0.setMinutes(0, 0, 0);
   for (let t = h0.getTime() + 60 * MIN; t < x1; t += 60 * MIN) {
     const x = X(t); if (x < 18 || x > W - 18) continue;
-    c.fillText(G.hm(t).replace(':00', ''), x, H - 7);
+    c.fillText(G.hm(t).replace(':00', ''), x, plotB + 37);
   }
   if (place && place.on && place.t) {
     const xp = Math.round(X(place.t)) + .5, yp = Y(an.p50[Math.max(0, Math.min(an.p50.length - 1, idx(place.t)))]);
@@ -494,10 +494,9 @@ function draw() {
     c.fillStyle = col.ink; c.beginPath(); c.arc(X(explore.t), Y(an.p50[i]), 3.5, 0, Math.PI * 2); c.fill();
   }
   if (scroll) {
-    const y = SCROLL_H / 2, h = pan ? 6 : 3;
+    const y = H - 9, h = pan ? 6 : 3;
     const left = (scroll.back - view) / scroll.total * W;
     const width = scroll.L / scroll.total * W;
-    c.clearRect(0, 0, W, SCROLL_H);
     c.fillStyle = alpha(col.muted, 0.25);
     c.beginPath(); c.roundRect(0, y - 0.5, W, 1, 0.5); c.fill();
     c.fillStyle = pan ? col.ink : alpha(col.muted, 0.85);
@@ -577,7 +576,7 @@ function placeMove(cx, cy) {
   if (cx > r.right - 12 && f.x1 < now + 5 * 60 * MIN) f.x1 += 4 * MIN;
   const toX = t => r.left + (t - f.x0) / (f.x1 - f.x0) * r.width;
   let t = f.x0 + Math.max(0, Math.min(1, (cx - r.left) / r.width)) * (f.x1 - f.x0);
-  const back = !logged && (cy > r.bottom || cy < r.top + (geo.scroll ? SCROLL_H : 0) || cx < r.left || cx > r.right);
+  const back = !logged && (cy > r.bottom || cy < r.top || cx < r.left || cx > r.right);
   let mode;
   if (back) mode = 'cancel';
   else if (Math.abs(cx - toX(now)) < 10 || ((logged || meal) && t > now)) { t = now; mode = 'now'; }
@@ -650,7 +649,7 @@ function wireChart() {
     feelTap = false; zoneDrag = null; dragging = false; pan = null; px = py = null; dropPlace();
     const { x, y } = local(e);
     if (!geo) return;
-    if (geo.scroll && y < SCROLL_H) {
+    if (geo.scroll && y > geo.H - SCROLL_H) {
       clearTimeout(exploreTimer);
       if (explore) { explore = null; hero(); }
       const s = geo.scroll, u = x / geo.W, at = s.live0 - view;
@@ -697,7 +696,7 @@ function wireChart() {
     if (pan) { pan = null; panAt = Date.now(); draw(); return; }
     if (feelTap) { const { open } = feelTap; feelTap = false; setTimeout(open, 30); return; }
     if (place) {
-      await placeEnd(e.clientY < cv.getBoundingClientRect().bottom - 46 - 60); return;
+      await placeEnd(e.clientY < cv.getBoundingClientRect().bottom - 120); return;
     }
     if (zoneDrag) { zoneDrag = null; G.unplace(st); await persist(); refresh(); return; }
     if (!dragging) return;
