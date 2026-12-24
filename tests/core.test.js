@@ -416,7 +416,7 @@ test('in just one, only a placed round shows, and never the ones after it', () =
   const st = fresh();
   G.addDrink(st, 'beer', NOW);
   st.prefs.noPlan = true;
-  const t = NOW + 45 * M; // the beer is finished
+  const t = NOW + 45 * M;
   assert.equal(G.analyze(st, t).state, 'track');
   const pin = t + 30 * M, preview = G.analyze(st, t).whatIf(pin, 'beer');
   st.session.next = { at: pin, portion: 1 };
@@ -440,7 +440,7 @@ test('12-hour wine backfill leaves the recent meal and current BAC distribution 
     const after = G.analyze(st, NOW);
     assert.equal(after.fed, before.fed);
     assert.equal(after.feel, before.feel);
-    assert.ok(after.p50[60] > 0); // The earlier glass still has a historical peak.
+    assert.ok(after.p50[60] > 0);
     for (const q of ['p10', 'p50', 'p90']) {
       assert.ok(Math.abs(after[q][after.kNow - 1] - before[q][before.kNow - 1]) < 0.0001);
     }
@@ -453,7 +453,7 @@ test('an old glass alone rounds to zero now, and a meal counts where it is logge
   const old = G.analyze(st, NOW);
   assert.equal(G.bac(old.p90[old.kNow - 1]), '.000');
   G.insertDrink(st, 'beer', NOW - H, NOW);
-  assert.equal(G.analyze(st, NOW).fed, false); // Ate sits with the first glass, 12h back
+  assert.equal(G.analyze(st, NOW).fed, false);
   G.moveMeal(st, st.session.meals[0].id, NOW - 90 * M, NOW);
   assert.equal(G.analyze(st, NOW).fed, true);
 });
@@ -504,7 +504,7 @@ test('Ate places one meal at the first glass; No food sets every meal aside and 
   G.insertDrink(st, 'beer', NOW - H, NOW);
   assert.deepEqual(st.session.meals.map(m => m.start), [NOW - H]);
   G.insertDrink(st, 'wine', NOW - 3 * H, NOW);
-  assert.deepEqual(st.session.meals.map(m => m.start), [NOW - H]); // a backfill never moves it
+  assert.deepEqual(st.session.meals.map(m => m.start), [NOW - H]);
   G.addMeal(st, NOW - 10 * M, NOW);
   G.setAte(st, false, NOW);
   assert.equal(st.session.meals.length, 0);

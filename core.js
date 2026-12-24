@@ -63,7 +63,7 @@ async function load() {
   if (st.session) { st.session.drinks = st.session.drinks.filter(d => DRINKS[d.type]); if (!st.session.drinks.length) st.session = null; }
   // Sessions stored before `meals` carry a `meal` flag: one meal, at the start.
   if (st.session && !st.session.meals) { const se = st.session; se.meals = se.meal ? [guess(se.start)] : []; delete se.meal; }
-  // Older versions stored a placed round as its time alone.
+  // Sessions stored before `next` carry the placed round's time in `nextAt`.
   if (st.session?.nextAt) { st.session.next = { at: st.session.nextAt, portion: 1 }; delete st.session.nextAt; }
   return st;
 }
@@ -153,7 +153,6 @@ function run(pt, inArr, from, to, S, C, rec, fw, off = 0) {
 const sipped = d => DRINKS[d.type].dur > 1;
 const sipEnd = d => d.start + (d.dur || DRINKS[d.type].dur) * MIN;
 
-// A drink without `portion` is one whole glass.
 const portion = d => d.portion || 1;
 const grams = d => DRINKS[d.type].g * portion(d);
 
@@ -283,7 +282,6 @@ function tidy(st, now) {
   se.touched = now;
 }
 
-// The night's latest glass is the round the user placed, and the kind the next one is planned as. A forgotten earlier one is neither.
 function log(st, d, now) {
   const se = st.session;
   se.drinks.push(d);
@@ -331,7 +329,6 @@ function removeDrink(st, id, now) {
   return d;
 }
 
-// The round the user placed ahead. It waits in prefs before the first drink.
 function placeNext(st, type, at, portion, now) {
   (st.session || st.prefs).next = { at, portion };
   st.prefs.lastType = type;
@@ -356,10 +353,9 @@ function tonight(st) {
   return { meal: meals(st, 0).length > 0, vibe: se ? se.vibe : st.prefs.vibe, zone: se ? se.zone : st.prefs.zone };
 }
 
-// Before the first drink, meals wait in prefs. With none logged, Ate guesses one at the first glass, which moves with that glass.
 const guess = start => ({ id: start, type: 'meal', start, guess: true });
 const mealList = st => (st.session || st.prefs).meals ||= [];
-// What the model and the chart use. Before the first drink the guess sits at now and isn't stored, so it has no id.
+// Before the first drink the guess isn't stored, so it has no id.
 function meals(st, now) {
   const list = mealList(st);
   return !st.session && st.prefs.meal && !list.length ? [{ type: 'meal', start: now, guess: true }] : list;
@@ -381,7 +377,6 @@ function moveMeal(st, id, t, now) {
   return m;
 }
 
-// Removing the last one, or the guess before the first drink, answers No food.
 function removeMeal(st, id, now) {
   const list = mealList(st), i = list.findIndex(x => x.id === id);
   if (i >= 0) list.splice(i, 1);
@@ -389,7 +384,6 @@ function removeMeal(st, id, now) {
   if (st.session) st.session.touched = now;
 }
 
-// No food sets the logged meals aside; Ate brings them back, or guesses one.
 function setAte(st, ate, now) {
   st.prefs.meal = ate;
   const se = st.session, home = se || st.prefs, list = mealList(st);
@@ -433,7 +427,6 @@ function analyze(st, now) {
   const [p10, p50, p90] = columnQuantiles(traj, n, [0.1, 0.5, 0.9]);
   const med = p50[kNow - 1];
   const slope = (p50[kNow - 1] - p50[Math.max(0, kNow - 11)]) / (Math.min(10, kNow - 1) || 1) * 60;
-  // Hours into the current run of drinking at minute i: since the curve last rose from zero.
   const hoursAt = i => { let k = i; while (k > 0 && p50[k - 1] >= 0.002) k--; return (i - k) / 60; };
   const hours = hoursAt(kNow);
 
@@ -543,7 +536,6 @@ function analyze(st, now) {
   const sized = (Dx, portion) => ({ ...Dx, g: Dx.g * portion });
   let plan;
   const noPlan = !!st.prefs.noPlan;
-  // The rounds after a drink poured c minutes from now, whose grams inp already holds.
   const follow = (Q, inp, c) => noPlan ? { times: [], inp } : Q.pace(h => Q.plan(inp, c + (h ? Q.quick : Q.slow), 0, h));
   if (pin) {
     const c = Math.max(0, Math.round((pin.at - now) / MIN)), rest = follow(P, withDrink(fut, c, sized(D, pin.portion)), c);
@@ -676,7 +668,7 @@ function due(st, now) {
 function rollover(st, now) {
   const se = st.session;
   if (!se) {
-    if (!nightOpen(st, now)) resetTonight(st, null); // it lapsed without a drink
+    if (!nightOpen(st, now)) resetTonight(st, null);
     return null;
   }
   const touched = se.touched || Math.max(...se.drinks.map(d => d.start));

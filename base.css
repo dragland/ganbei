@@ -222,7 +222,7 @@ body[data-state=placing] .stateBig { color: var(--ink); text-shadow: none; }
 #saveDrink { background: var(--sel-bg); color: var(--sel-ink); }
 
 #when { position: relative; }
-/* Now, at stop 22 of 31, when the slider also runs ahead. */
+/* NOW_STOP / (AGO.length - 1) in app.js. */
 #when.open::after { content: ''; position: absolute; bottom: 14px; left: calc(13px + (100% - 26px) * 22 / 31); width: 1px; height: 16px; background: var(--muted); pointer-events: none; }
 #when.open input { position: relative; z-index: 1; }
 

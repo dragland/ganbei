@@ -23,7 +23,7 @@ let st, an = null, reg = null, lastNotif = '', hits = [];
 let explore = null, geo = null, dragging = false, exploreTimer = null, zoneDrag = null;
 let place = null;
 let note = null, feelTap = false, sheetAt = 0;
-const SCROLL_H = 30; // the scrollbar's touch row at the chart's bottom
+const SCROLL_H = 30;
 let view = 0, pan = null, panAt = 0; // view: ms scrolled back from live
 let cap = null, capLast = 0;
 const CAP = { text: 'how’s it feel?', type: 60, hold: 7000, fade: 700, every: 10 * MIN };
@@ -38,12 +38,10 @@ const theme = () => st.prefs.theme;
 // col holds the bar's colours and fonts from its CSS, alpha(colour, a), and art(name) for its --art-<name> colours.
 const BAR = () => G.bars[theme()] || G.bars[G.BARS[0]];
 const persist = () => G.save(st);
-// One edit to the log, on st or on a preview's copy: move the item with this id, or add one.
 const put = (s, type, id, t, now) => type === 'meal' ? (id ? G.moveMeal(s, id, t, now) : G.addMeal(s, t, now))
   : id ? G.moveDrink(s, id, t, now) : G.insertDrink(s, type, t, now);
 const pad = n => String(n).padStart(2, '0');
 const whole = n => String(Math.round(n));
-// To the nearest quarter: "2¾".
 const quarter = n => { const q = Math.round(n * 4) / 4, w = Math.floor(q); return `${w || (q % 1 ? '' : '0')}${['', '¼', '½', '¾'][(q - w) * 4]}`; };
 const std = ds => ds.reduce((s, d) => s + G.grams(d) / 14, 0);
 const tally = h => quarter(std(h.log || h.drinks.map(type => ({ type }))));
@@ -411,7 +409,7 @@ function draw() {
     if (a < z) { c.beginPath(); c.moveTo(X(a), plotB - 2); c.lineTo(X(z), plotB - 2); c.stroke(); }
   });
   c.lineCap = 'butt';
-  logged.forEach(d => { if (d.start >= x0) marks.push({ x: d.guess && !d.placing ? Math.max(10, X(d.start) - 18) : X(d.start), type: d.type, d, n: G.portion(d) }); }); // the guess was eaten before its glass
+  logged.forEach(d => { if (d.start >= x0) marks.push({ x: d.guess && !d.placing ? Math.max(10, X(d.start) - 18) : X(d.start), type: d.type, d, n: G.portion(d) }); });
   rounds.forEach((t, i) => {
     const type = fut ? explore.type : st.prefs.lastType;
     const d = !fut && !i && an.pin ? { type, start: t, portion: an.pin.portion, planned: true } : null;
@@ -420,7 +418,6 @@ function draw() {
   const count = g => { const n = g.items.reduce((sum, m) => sum + m.n, 0); return g.items.length > 1 || n !== 1 ? `×${quarter(n)}` : ''; };
   const groups = [];
   marks.sort((a, z) => a.x - z.x).forEach(m => {
-    // A meal between two glasses doesn't split their stack.
     const placing = m.d?.placing, g = groups.findLast(g => (g.type === 'meal') === (m.type === 'meal'));
     if (g && !placing && !g.placing && g.planned === !!m.planned && !(m.planned && (g.items[0].d || m.d)) && g.type === m.type && m.x - g.items[g.items.length - 1].x < 18) { g.items.push(m); return; }
     groups.push({ x: m.x, planned: !!m.planned, type: m.type, placing, items: [m] });
@@ -434,7 +431,6 @@ function draw() {
     c.fillStyle = col.bg; if (!g.planned) c.fill(P2D[m.type]); c.stroke(P2D[m.type]);
     c.restore();
     c.fillStyle = g.planned ? alpha(col.accent, 0.7) : col.muted; c.font = `10px ${col.font}`; c.textAlign = 'left'; c.fillText(count(g), g.x + 7, plotB + 13);
-    // A stack's glyph opens its first item and its count the later ones.
     g.items.forEach((it, k) => { if (it.d) hits.push({ x: g.x + Math.min(k, 1) * 14 + Math.max(0, k - 1) * 6, y: plotB + 14, d: it.d }); });
   });
   c.fillStyle = col.muted; c.font = `11px ${col.font}`; c.textAlign = 'center';
@@ -548,7 +544,6 @@ function beginPlace(p) {
 function placeMove(cx, cy) {
   if (!place) return;
   const logged = place.item, meal = place.type === 'meal';
-  // A strip drag that starts mostly sideways scrolls the timeline for the whole gesture.
   if (!logged && !place.moved) {
     const dx = cx - place.sx, up = place.sy - cy;
     if (!place.swipe && Math.hypot(dx, up) >= 10 && up <= Math.abs(dx)) place.swipe = true;
@@ -705,7 +700,6 @@ function wireChart() {
     if (!dragging) return;
     dragging = false;
     if (movedFar && explore && !explore.past) {
-      // Letting go within 3 min of the suggested round leaves it a suggestion.
       if (an.pin || !an.tNext || Math.abs(explore.t - an.tNext) >= 3 * MIN) G.placeNext(st, st.prefs.lastType, explore.t, an.pin?.portion || 1, Date.now());
       explore = null; await persist(); refresh(); buzz(15); return;
     }
@@ -734,7 +728,7 @@ function buildStrip() {
 }
 
 let sheetDrink = null;
-// Minutes back the When slider stops at, left to right like the chart. Only a drink not yet logged can go ahead of now.
+// The When slider's stops, in minutes ago; negative is ahead of now.
 const AGO = [720, 660, 600, 540, 480, 420, 360, 300, 240, 210, 180, 150, 120, 90, 75, 60, 45, 30, 20, 15, 10, 5, 0, -15, -30, -45, -60, -75, -90, -120, -150, -180], NOW_STOP = AGO.indexOf(0);
 const later = t => t - Date.now() > MIN / 2;
 const dial = (id, text) => { $(id + 'Note').textContent = text; $(id + 'Scale').setAttribute('aria-valuetext', text); };
@@ -748,14 +742,12 @@ function showAmount() {
   dial('amount', `×${quarter(size)} · ${n} standard ${drinks(n)}`);
 }
 
-// The draft is a copy: nothing changes until a button in the sheet.
 function openDrinkSheet(d) {
   const meal = d.type === 'meal', back = d.start ? (Date.now() - d.start) / MIN : 0;
   sheetDrink = { ...d, was: d.start };
   $('drinkSheetTitle').textContent = meal ? 'Meal' : DRINKS[d.type].label;
   $('whenScale').max = d.id || meal ? NOW_STOP : AGO.length - 1;
   $('when').classList.toggle('open', !(d.id || meal));
-  // The slider shows the nearest stop; the exact time stays until it moves.
   $('whenScale').value = AGO.reduce((best, m, i) => Math.abs(m - back) < Math.abs(AGO[best] - back) ? i : best, 0);
   showWhen();
   $('amount').hidden = meal;
@@ -849,8 +841,7 @@ function fillInfo() {
 
 function wire() {
   const strip = $('drinkStrip');
-  // Both open sheets on pointerup. Without this the browser then sends the same tap's mousedown and click to whatever
-  // the sheet put under the finger, such as the portion slider.
+  // Both open sheets on pointerup, and the browser then sends that tap's mousedown and click to whatever the sheet put under the finger.
   for (const el of [strip, $('chart')]) el.addEventListener('touchend', e => e.preventDefault());
   strip.addEventListener('pointerdown', e => {
     const b = e.target.closest('button');
@@ -931,7 +922,6 @@ function wire() {
     else {
       let target = id;
       if (!id) {
-        // Only a whole glass goes through pour, which may stretch a bottle to fit the plan.
         target = (start ? G.insertDrink(st, type, Math.min(start, now), now) : size === 1 ? G.pour(st, type, now) : G.addDrink(st, type, now)).id;
         askNotif();
       } else if (moved) G.moveDrink(st, id, start || now, now);
