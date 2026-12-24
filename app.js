@@ -419,11 +419,14 @@ function draw() {
     const d = !fut && !i && an.pin ? { type, start: t, portion: an.pin.portion, planned: true } : null; // the one the user placed
     if (t <= x1) marks.push({ x: X(t), type, d, planned: true });
   });
+  // How many glasses a glyph stands for: a stack, a double, a half. One plain glass needs no label.
+  const count = g => { const n = g.items.reduce((sum, m) => sum + (m.d ? G.portion(m.d) : 1), 0); return g.items.length > 1 || n !== 1 ? `×${quarter(n)}` : ''; };
   const groups = [];
+  c.font = `10px ${col.font}`; c.textAlign = 'left';
   marks.sort((a, z) => a.x - z.x).forEach(m => {
     const g = groups[groups.length - 1], placing = m.d?.placing;
     if (g && !placing && !g.placing && g.planned === !!m.planned && !(m.planned && (g.items[0].d || m.d)) && g.type === m.type && m.x - g.items[g.items.length - 1].x < 18) { g.items.push(m); return; }
-    if (g) m.x = Math.max(m.x, g.x + 18 + (g.items.length > 1 ? 14 : 0));
+    if (g) m.x = Math.max(m.x, g.x + 18 + c.measureText(count(g)).width);
     groups.push({ x: m.x, planned: !!m.planned, type: m.type, placing, items: [m] });
   });
   groups.forEach(g => {
@@ -433,8 +436,8 @@ function draw() {
     c.strokeStyle = g.planned ? alpha(col.accent, m.d ? 1 : 0.6) : g.placing ? col.accent : m.type === 'meal' ? col.muted : col.ink; c.lineWidth = g.planned ? 1.4 : 1.5;
     c.fillStyle = col.bg; if (!g.planned) c.fill(P2D[m.type]); c.stroke(P2D[m.type]);
     c.restore();
-    if (g.items.length > 1) { c.fillStyle = g.planned ? alpha(col.accent, 0.7) : col.muted; c.font = `10px ${col.font}`; c.textAlign = 'left'; c.fillText(`×${g.items.length}`, g.x + 7, plotB + 13); }
-    // A stack's glyph opens its first item and its ×N count the later ones.
+    c.fillStyle = g.planned ? alpha(col.accent, 0.7) : col.muted; c.fillText(count(g), g.x + 7, plotB + 13);
+    // A stack's glyph opens its first item and its count the later ones.
     g.items.forEach((it, k) => { if (it.d) hits.push({ x: g.x + Math.min(k, 1) * 14 + Math.max(0, k - 1) * 6, y: plotB + 14, d: it.d }); });
   });
   c.fillStyle = col.muted; c.font = `11px ${col.font}`; c.textAlign = 'center';
