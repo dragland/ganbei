@@ -13,7 +13,7 @@ Paces a night out: log your drinks, watch the curve, know when the next round la
 ## How It Works
 
 - Your zone is what you call buzzed to what you call too far, in drinks, turned into a blood alcohol band for your build
-- Tap a glass, then how much; the curve is your estimated BAC, the haze its uncertainty
+- Tap a glass, then Add, or slide How much first for a double or a half; the curve is your estimated BAC, the haze its uncertainty
 - It counts down to the next round, timed to keep you in the zone, or waits for you to place one
 - Drag a glass into the past for the round you forgot, or into the future to plan the next one
 - Log a meal and it softens what follows for about three hours

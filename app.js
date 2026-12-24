@@ -23,7 +23,7 @@ let st, an = null, reg = null, lastNotif = '', hits = [];
 let explore = null, geo = null, dragging = false, exploreTimer = null, zoneDrag = null;
 let place = null;
 let note = null, feelTap = false, sheetAt = 0;
-const SCROLL_H = 30; // the scrollbar's row under the hours, always reserved so nothing moves when it appears
+const SCROLL_H = 30; // the scrollbar's touch row at the chart's bottom
 let view = 0, pan = null, panAt = 0; // view: ms scrolled back from live
 let cap = null, capLast = 0;
 const CAP = { text: 'how’s it feel?', type: 60, hold: 7000, fade: 700, every: 10 * MIN };
@@ -43,7 +43,7 @@ const put = (s, type, id, t, now) => type === 'meal' ? (id ? G.moveMeal(s, id, t
   : id ? G.moveDrink(s, id, t, now) : G.insertDrink(s, type, t, now);
 const pad = n => String(n).padStart(2, '0');
 const whole = n => String(Math.round(n));
-// Standard drinks to the nearest quarter: "2¾".
+// To the nearest quarter: "2¾".
 const quarter = n => { const q = Math.round(n * 4) / 4, w = Math.floor(q); return `${w || (q % 1 ? '' : '0')}${['', '¼', '½', '¾'][(q - w) * 4]}`; };
 const std = ds => ds.reduce((s, d) => s + G.grams(d) / 14, 0);
 const tally = h => quarter(std(h.log || h.drinks.map(type => ({ type }))));
@@ -101,10 +101,6 @@ function refresh() {
 
 function pushNotif(now) {
   if (!reg || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-  if (!st.session) {
-    if (lastNotif !== 'none') { lastNotif = 'none'; G.notify(reg, st, now, an); }
-    return;
-  }
   const t = G.notifText(an);
   const key = t ? t.title + t.body + st.prefs.lastType + (an.active ? 1 : 0) : 'none';
   if (key === lastNotif) return;
@@ -160,11 +156,13 @@ function countdown(ms) {
   if (m < 100) return `${pre}${m}<small>min</small>`;
   return `${pre}${Math.floor(m / 60)}<small>h</small> ${pad(m % 60)}<small>m</small>`;
 }
-const ago = t => { const m = Math.round((Date.now() - t) / MIN); return m < 60 ? `${m} min ago` : `${Math.floor(m / 60)}h ${pad(m % 60)}m ago`; };
+const span = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${pad(m % 60)}m`;
+const ago = t => `${span(Math.round((Date.now() - t) / MIN))} ago`;
 
 function hero() {
   if (!an) return;
   const now = Date.now(), bar = BAR(), b = an.band, s = an.state;
+  const size = an.pin && an.pin.portion !== 1 ? `×${quarter(an.pin.portion)} ${DRINKS[st.prefs.lastType].label.toLowerCase()}` : '';
   let eyebrow = '', big = '', sub = '', tone = '';
   if (place && place.mode === 'plan' && explore) {
     eyebrow = 'Next round'; big = clock(place.t); sub = explore.text;
@@ -184,9 +182,9 @@ function hero() {
   } else if (s === 'ready') {
     eyebrow = 'Welcome to'; big = bar.name;
   } else if (s === 'wait') {
-    eyebrow = 'Next round in'; big = countdown(an.tNext - now); sub = `at ${G.hm(an.tNext)}`;
+    eyebrow = 'Next round in'; big = countdown(an.tNext - now); sub = `at ${G.hm(an.tNext)}${size && ` · ${size}`}`;
   } else if (s === 'go') {
-    eyebrow = 'Next round'; big = bar.go;
+    eyebrow = 'Next round'; big = bar.go; sub = size;
   } else if (s === 'sip') {
     if (an.sip.onPace) {
       eyebrow = an.tNext ? 'Sipping · next round' : 'Sipping · finish by';
@@ -218,7 +216,7 @@ function hero() {
   $('stateBig').classList.toggle('word', !/\d/.test(big));
   $('stateSub').innerHTML = sub;
 }
-function tick() { if (an && !zoneDrag && !dragging && !place) { hero(); if (!cap && feelDue()) { if (Date.now() - capLast > CAP.every) ask(); else draw(); } } }
+function tick() { if (!$('drinkSheet').hidden) showWhen(); if (an && !zoneDrag && !dragging && !place) { hero(); if (!cap && feelDue()) { if (Date.now() - capLast > CAP.every) ask(); else draw(); } } }
 
 function speak(c, xr, yr, W, plotT, col) {
   const text = cap.text, el = Date.now() - cap.t, n = Math.min(text.length, Math.floor(el / CAP.type)), typing = n < text.length;
@@ -281,7 +279,7 @@ function draw() {
   const lastPlan = an.plan.length ? an.plan[an.plan.length - 1] : now;
   let x1 = Math.min(now + 4.5 * 60 * MIN, Math.max(now + 3 * 60 * MIN, lastPlan + 45 * MIN));
   const drunk = st.session ? st.session.drinks : [];
-  const logged = [...drunk, ...G.meals(st, now)]; // drinks first, so a glass keeps its place when a meal shares its time
+  const meals = G.meals(st, now), logged = [...meals, ...drunk];
   const tS = logged.length ? Math.min(...logged.map(d => d.start)) - 15 * MIN : x0;
   if (x0 - tS <= 20 * MIN) x0 = Math.min(x0, tS);
   const back = Math.max(0, x0 - tS);
@@ -325,7 +323,7 @@ function draw() {
     const had = std(drunk);
     const perDrinkMin = Math.round(60 / G.personal(st.profile, an.fed).clearPerHour / 5) * 5;
     const hold = `one every ~${perDrinkMin >= 60 ? `${Math.floor(perDrinkMin / 60)}h${perDrinkMin % 60 ? ' ' + pad(perDrinkMin % 60) + 'm' : ''}` : perDrinkMin + ' min'}`;
-    $('mode').hidden = !(had || an.pin) || view > 0; $('mode').style.top = `${plotT - 6}px`; $('mode').style.font = col.voice('600 16px', '600 12px');
+    $('mode').hidden = !(had || an.pin || st.prefs.noPlan) || view > 0; $('mode').style.top = `${plotT - 6}px`; $('mode').style.font = col.voice('600 16px', '600 12px');
     c.textAlign = 'left';
     let x = 10;
     if (view > 0 && !place) {
@@ -408,35 +406,34 @@ function draw() {
   c.beginPath(); c.moveTo(0, plotB + .5); c.lineTo(W, plotB + .5); c.stroke();
   const marks = [];
   c.strokeStyle = alpha(col.muted, 0.4); c.lineWidth = 3; c.lineCap = 'round';
-  G.meals(st, now).forEach(m => {
+  meals.forEach(m => {
     const a = Math.max(x0, m.start), z = Math.min(x1, m.start + G.FED_MIN * MIN);
     if (a < z) { c.beginPath(); c.moveTo(X(a), plotB - 2); c.lineTo(X(z), plotB - 2); c.stroke(); }
   });
   c.lineCap = 'butt';
-  logged.forEach(d => { if (d.start >= x0) marks.push({ x: X(d.start), type: d.type, d }); });
+  logged.forEach(d => { if (d.start >= x0) marks.push({ x: d.guess && !d.placing ? Math.max(10, X(d.start) - 18) : X(d.start), type: d.type, d, n: G.portion(d) }); }); // the guess was eaten before its glass
   rounds.forEach((t, i) => {
     const type = fut ? explore.type : st.prefs.lastType;
-    const d = !fut && !i && an.pin ? { type, start: t, portion: an.pin.portion, planned: true } : null; // the one the user placed
-    if (t <= x1) marks.push({ x: X(t), type, d, planned: true });
+    const d = !fut && !i && an.pin ? { type, start: t, portion: an.pin.portion, planned: true } : null;
+    if (t <= x1) marks.push({ x: X(t), type, d, planned: true, n: i ? 1 : fut ? explore.portion : an.pin?.portion || 1 });
   });
-  // How many glasses a glyph stands for: a stack, a double, a half. One plain glass needs no label.
-  const count = g => { const n = g.items.reduce((sum, m) => sum + (m.d ? G.portion(m.d) : 1), 0); return g.items.length > 1 || n !== 1 ? `×${quarter(n)}` : ''; };
+  const count = g => { const n = g.items.reduce((sum, m) => sum + m.n, 0); return g.items.length > 1 || n !== 1 ? `×${quarter(n)}` : ''; };
   const groups = [];
-  c.font = `10px ${col.font}`; c.textAlign = 'left';
   marks.sort((a, z) => a.x - z.x).forEach(m => {
-    const g = groups[groups.length - 1], placing = m.d?.placing;
+    // A meal between two glasses doesn't split their stack.
+    const placing = m.d?.placing, g = groups.findLast(g => (g.type === 'meal') === (m.type === 'meal'));
     if (g && !placing && !g.placing && g.planned === !!m.planned && !(m.planned && (g.items[0].d || m.d)) && g.type === m.type && m.x - g.items[g.items.length - 1].x < 18) { g.items.push(m); return; }
-    if (g) m.x = Math.max(m.x, g.x + 18 + c.measureText(count(g)).width);
     groups.push({ x: m.x, planned: !!m.planned, type: m.type, placing, items: [m] });
   });
-  groups.forEach(g => {
-    const m = g.items[g.items.length - 1];
+  groups.forEach((g, i) => {
+    const m = g.items[g.items.length - 1], left = groups[i - 1];
+    if (left) g.x = Math.max(g.x, left.x + 18 + c.measureText(count(left)).width);
     c.save(); c.translate(g.x - 9, plotB + 5); c.scale(0.78, 0.78);
     c.lineJoin = 'round'; c.lineCap = 'round';
     c.strokeStyle = g.planned ? alpha(col.accent, m.d ? 1 : 0.6) : g.placing ? col.accent : m.type === 'meal' ? col.muted : col.ink; c.lineWidth = g.planned ? 1.4 : 1.5;
     c.fillStyle = col.bg; if (!g.planned) c.fill(P2D[m.type]); c.stroke(P2D[m.type]);
     c.restore();
-    c.fillStyle = g.planned ? alpha(col.accent, 0.7) : col.muted; c.fillText(count(g), g.x + 7, plotB + 13);
+    c.fillStyle = g.planned ? alpha(col.accent, 0.7) : col.muted; c.font = `10px ${col.font}`; c.textAlign = 'left'; c.fillText(count(g), g.x + 7, plotB + 13);
     // A stack's glyph opens its first item and its count the later ones.
     g.items.forEach((it, k) => { if (it.d) hits.push({ x: g.x + Math.min(k, 1) * 14 + Math.max(0, k - 1) * 6, y: plotB + 14, d: it.d }); });
   });
@@ -519,14 +516,14 @@ function exploreAt(x, type) {
     explore = { t, past: true, text: `${feel} · ${G.bac(v)}` };
   } else {
     t = Math.min(t, now + (G.PLAN_MIN - 1) * MIN);
-    const res = an.whatIf(t, type || st.prefs.lastType, type ? 1 : an.pin?.portion);
+    const portion = type ? 1 : an.pin?.portion || 1, res = an.whatIf(t, type || st.prefs.lastType, portion);
     let verdict;
     if (res.peak > b.ceil) verdict = '<span class="bad">goes over your zone</span>';
     else if (res.peakHi > b.ceil) verdict = '<span class="bad">might tip over</span>';
     else if (an.med >= b.floor && res.dipBefore < b.floor) verdict = '<span class="meh">you’d dip below first</span>';
     else if (res.peak < b.floor) verdict = '<span class="meh">won’t reach the zone</span>';
     else verdict = '<span class="good">rides the zone</span>';
-    explore = { t, past: false, res, type: type || st.prefs.lastType, text: `${verdict} · peaks ${G.hm(res.tPeak)}` };
+    explore = { t, past: false, res, portion, type: type || st.prefs.lastType, text: `${verdict} · peaks ${G.hm(res.tPeak)}` };
   }
 }
 
@@ -551,7 +548,7 @@ function beginPlace(p) {
 function placeMove(cx, cy) {
   if (!place) return;
   const logged = place.item, meal = place.type === 'meal';
-  // Until it lifts, a mostly sideways strip drag scrolls the timeline for the rest of the gesture.
+  // A strip drag that starts mostly sideways scrolls the timeline for the whole gesture.
   if (!logged && !place.moved) {
     const dx = cx - place.sx, up = place.sy - cy;
     if (!place.swipe && Math.hypot(dx, up) >= 10 && up <= Math.abs(dx)) place.swipe = true;
@@ -578,11 +575,12 @@ function placeMove(cx, cy) {
   if (cx < r.left + 12 && f.x0 > now - BACKFILL) f.x0 -= 4 * MIN;
   if (cx > r.right - 12 && f.x1 < now + 5 * 60 * MIN) f.x1 += 4 * MIN;
   const toX = t => r.left + (t - f.x0) / (f.x1 - f.x0) * r.width;
-  let t = f.x0 + Math.max(0, Math.min(1, (cx - r.left) / r.width)) * (f.x1 - f.x0);
+  const at = cx - (place.grab || 0);
+  let t = f.x0 + Math.max(0, Math.min(1, (at - r.left) / r.width)) * (f.x1 - f.x0);
   const back = !logged && (cy > r.bottom || cy < r.top || cx < r.left || cx > r.right);
   let mode;
   if (back) mode = 'cancel';
-  else if (Math.abs(cx - toX(now)) < 10 || ((logged || meal) && t > now)) { t = now; mode = 'now'; }
+  else if (Math.abs(at - toX(now)) < 10 || ((logged || meal) && t > now)) { t = now; mode = 'now'; }
   else if (t > now) { mode = 'plan'; t = Math.min(now + (G.PLAN_MIN - 1) * MIN, Math.round(t / (5 * MIN)) * 5 * MIN); }
   else { mode = 'past'; t = Math.max(now - BACKFILL, Math.round(t / (5 * MIN)) * 5 * MIN); }
   if (place.el) place.el.classList.toggle('cancel', mode === 'cancel');
@@ -597,7 +595,7 @@ function placeMove(cx, cy) {
   }
   explore = null; place.on = true;
   const copy = x => x && JSON.parse(JSON.stringify(x));
-  const trial = { ...st, prefs: { ...st.prefs, meals: copy(st.prefs.meals), lastType: logged || meal ? st.prefs.lastType : place.type }, session: copy(st.session) };
+  const trial = { ...st, prefs: { ...st.prefs, meals: copy(st.prefs.meals) }, session: copy(st.session) };
   const it = put(trial, place.type, logged?.id, t, now);
   if (it) it.placing = true;
   place.st = trial; place.an = G.analyze(trial, now);
@@ -640,14 +638,15 @@ async function placeEnd(cancel) {
 function wireChart() {
   const cv = $('chart');
   const local = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-  let px = null, py = null, downX = 0, movedFar = false;
+  let px = null, py = null, downX = 0, movedFar = false, own = null;
   const frame = () => {
     const x = px, y = py; px = py = null;
     if (zoneDrag) { if (y != null) dragZone(y); return; }
     if (x != null) { exploreAt(x); hero(); draw(); }
   };
   cv.addEventListener('pointerdown', e => {
-    if (!e.isPrimary || e.button !== 0) return;
+    if (e.button !== 0 || (!e.isPrimary && (place || dragging || zoneDrag || pan || feelTap))) return;
+    own = e.pointerId;
     // A touch can end without its pointerup arriving, so each new one clears what the last left.
     feelTap = false; zoneDrag = null; dragging = false; pan = null; px = py = null; dropPlace();
     const { x, y } = local(e);
@@ -663,7 +662,7 @@ function wireChart() {
       let best = null, bd = 24;
       hits.forEach(h => { const dd = Math.hypot(h.x - x, h.y - y); if (dd < bd) { bd = dd; best = h; } });
       if (best?.d.planned) { cv.setPointerCapture(e.pointerId); feelTap = { x: e.clientX, y: e.clientY, open: () => openDrinkSheet(best.d) }; return; }
-      if (best) { cv.setPointerCapture(e.pointerId); beginPlace({ type: best.d.type, item: best.d, sx: e.clientX, sy: e.clientY }); return; }
+      if (best) { cv.setPointerCapture(e.pointerId); beginPlace({ type: best.d.type, item: best.d, grab: x - geo.X(best.d.start), sx: e.clientX, sy: e.clientY }); return; }
     }
     const onCap = cap && cap.feel && geo.caption && x > geo.caption.x0 && x < geo.caption.x1 && y > geo.caption.y0 && y < geo.caption.y1;
     if (onCap || (geo.rider && !an.empty && Math.hypot(x - geo.rider.x, y - geo.rider.y) < 28)) { cv.setPointerCapture(e.pointerId); feelTap = { x: e.clientX, y: e.clientY, open: () => openSheet('feelSheet') }; return; } // opens on release, so this tap's click can't land on the sheet
@@ -680,14 +679,14 @@ function wireChart() {
     buzz(6); px = x; requestAnimationFrame(frame);
   });
   cv.addEventListener('pointermove', e => {
-    if (!e.isPrimary || place?.btn) return;
+    if (e.pointerId !== own) return;
     if (feelTap) {
       if (Math.hypot(e.clientX - feelTap.x, e.clientY - feelTap.y) <= 12) return;
       downX = feelTap.x - cv.getBoundingClientRect().left; feelTap = false; dragging = true; movedFar = false;
     }
     if (place) { placeMove(e.clientX, e.clientY); return; }
     const p = local(e);
-    if (pan) { const s = geo.scroll; view = Math.max(0, Math.min(s.back, pan.view0 - (p.x - pan.x) / geo.W * s.total)); draw(); return; }
+    if (pan) { const s = geo.scroll; if (!s) { pan = null; return; } view = Math.max(0, Math.min(s.back, pan.view0 - (p.x - pan.x) / geo.W * s.total)); draw(); return; }
     if (zoneDrag) { const first = py == null; py = p.y; if (first) requestAnimationFrame(frame); return; }
     if (!dragging) return;
     if (Math.abs(p.x - downX) > 10) movedFar = true;
@@ -695,7 +694,8 @@ function wireChart() {
     if (first) requestAnimationFrame(frame);
   });
   const end = async e => {
-    if (!e.isPrimary || place?.btn) return;
+    if (e.pointerId !== own) return;
+    own = null;
     if (pan) { pan = null; panAt = Date.now(); draw(); return; }
     if (feelTap) { const { open } = feelTap; feelTap = false; setTimeout(open, 30); return; }
     if (place) {
@@ -705,15 +705,14 @@ function wireChart() {
     if (!dragging) return;
     dragging = false;
     if (movedFar && explore && !explore.past) {
-      // Letting go within 3 min of the suggested round goes back to it.
-      if (!an.pin && an.tNext && Math.abs(explore.t - an.tNext) < 3 * MIN) G.unplace(st);
-      else G.placeNext(st, st.prefs.lastType, explore.t, an.pin?.portion || 1, Date.now());
+      // Letting go within 3 min of the suggested round leaves it a suggestion.
+      if (an.pin || !an.tNext || Math.abs(explore.t - an.tNext) >= 3 * MIN) G.placeNext(st, st.prefs.lastType, explore.t, an.pin?.portion || 1, Date.now());
       explore = null; await persist(); refresh(); buzz(15); return;
     }
     exploreTimer = setTimeout(() => { if (!place) { explore = null; hero(); draw(); } }, 1200);
   };
   cv.addEventListener('pointerup', end);
-  cv.addEventListener('pointercancel', async e => { if (!e.isPrimary || place?.btn) return; feelTap = false; pan = null; if (place) return placeEnd(true); dragging = false; zoneDrag = null; refresh(); });
+  cv.addEventListener('pointercancel', async e => { if (e.pointerId !== own) return; own = null; feelTap = false; if (pan) { pan = null; panAt = Date.now(); } if (place) return placeEnd(true); dragging = false; zoneDrag = null; refresh(); });
   cv.addEventListener('lostpointercapture', () => { feelTap = false; if (pan) { pan = null; panAt = Date.now(); draw(); } });
 }
 
@@ -737,22 +736,22 @@ function buildStrip() {
 let sheetDrink = null;
 // Minutes back the When slider stops at, left to right like the chart. Only a drink not yet logged can go ahead of now.
 const AGO = [720, 660, 600, 540, 480, 420, 360, 300, 240, 210, 180, 150, 120, 90, 75, 60, 45, 30, 20, 15, 10, 5, 0, -15, -30, -45, -60, -75, -90, -120, -150, -180], NOW_STOP = AGO.indexOf(0);
-const ahead = t => t - Date.now() > MIN / 2;
+const later = t => t - Date.now() > MIN / 2;
 const dial = (id, text) => { $(id + 'Note').textContent = text; $(id + 'Scale').setAttribute('aria-valuetext', text); };
 function showWhen() {
   const { id, planned, start: t } = sheetDrink, m = Math.round((t - Date.now()) / MIN);
-  dial('when', t && m ? `${m > 0 ? `in ${m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${pad(m % 60)}m`}` : ago(t)} · ${G.hm(t)}` : 'now');
-  $('saveDrink').textContent = id || planned ? 'Save' : ahead(t) ? 'Plan' : 'Add';
+  dial('when', t && m ? `${m > 0 ? `in ${span(m)}` : ago(t)} · ${G.hm(t)}` : 'now');
+  $('saveDrink').textContent = id || (planned && later(t)) ? 'Save' : later(t) ? 'Plan' : 'Add';
 }
 function showAmount() {
   const size = $('amountScale').valueAsNumber, n = quarter(size * DRINKS[sheetDrink.type].g / 14);
   dial('amount', `×${quarter(size)} · ${n} standard ${drinks(n)}`);
 }
 
-// The draft is a copy: the saved glass or meal changes only on Save or Remove.
+// The draft is a copy: nothing changes until a button in the sheet.
 function openDrinkSheet(d) {
   const meal = d.type === 'meal', back = d.start ? (Date.now() - d.start) / MIN : 0;
-  sheetDrink = { ...d };
+  sheetDrink = { ...d, was: d.start };
   $('drinkSheetTitle').textContent = meal ? 'Meal' : DRINKS[d.type].label;
   $('whenScale').max = d.id || meal ? NOW_STOP : AGO.length - 1;
   $('when').classList.toggle('open', !(d.id || meal));
@@ -760,8 +759,9 @@ function openDrinkSheet(d) {
   $('whenScale').value = AGO.reduce((best, m, i) => Math.abs(m - back) < Math.abs(AGO[best] - back) ? i : best, 0);
   showWhen();
   $('amount').hidden = meal;
-  if (!meal) { $('amountScale').value = G.portion(d); showAmount(); }
-  $('removeDrink').hidden = !(d.id || d.planned);
+  const due = !d.id && d.type === st.prefs.lastType && an?.pin && !later(an.pin.at);
+  if (!meal) { $('amountScale').value = d.portion || (due ? an.pin.portion : 1); showAmount(); }
+  $('removeDrink').hidden = !(d.id || d.planned || d.guess);
   openSheet('drinkSheet');
 }
 
@@ -783,7 +783,7 @@ function buildBars() {
 
 function markSeg(seg, v) {
   seg.dataset.value = v;
-  $$('button', seg).forEach(b => b.classList.toggle('on', b.dataset.v === String(v)));
+  $$('button', seg).forEach(b => { const on = b.dataset.v === String(v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
 }
 
 async function setTonight(key, v) {
@@ -916,32 +916,28 @@ function wire() {
   $('amountScale').oninput = () => { showAmount(); buzz(3); };
   $('drinkSheet').addEventListener('click', async e => {
     if (!sheetDrink) return;
-    const { id, type, start, planned } = sheetDrink, now = Date.now();
+    const { id, type, start, planned, was } = sheetDrink, now = Date.now(), moved = !id || start !== was;
     if (e.target.dataset.act === 'remove') {
-      const gone = planned ? G.unplace(st) : (type === 'meal' ? G.removeMeal : G.removeDrink)(st, id, now);
+      if (planned) G.unplace(st); else (type === 'meal' ? G.removeMeal : G.removeDrink)(st, id, now);
       sheetDrink = null; closeSheets(); await persist(); refresh();
-      if (gone && gone.type === 'soju') ask('glasses of soju? 3 = 1 shot', () => true);
+      if (id && type === 'soju') ask('glasses of soju? 3 = 1 shot', () => true);
       return;
     }
     if (e.target.id !== 'saveDrink') return;
     const size = $('amountScale').valueAsNumber;
-    const old = [...G.mealList(st), ...(st.session?.drinks || [])].find(x => x.id === id)?.start;
     sheetDrink = null;
-    if (type === 'meal') put(st, type, id, start || now, now);
-    else if (ahead(start)) G.placeNext(st, type, start, size, now);
+    if (type === 'meal') { if (moved) put(st, type, id, start || now, now); }
+    else if (later(start)) G.placeNext(st, type, start, size, now);
     else {
       let target = id;
       if (!id) {
         // Only a whole glass goes through pour, which may stretch a bottle to fit the plan.
-        target = (start ? G.insertDrink(st, type, start, now) : size === 1 ? G.pour(st, type, now) : G.addDrink(st, type, now)).id;
-        if (!start || st.session.drinks.at(-1).id === target) st.prefs.lastType = type;
+        target = (start ? G.insertDrink(st, type, Math.min(start, now), now) : size === 1 ? G.pour(st, type, now) : G.addDrink(st, type, now)).id;
         askNotif();
-      } else if (old !== start) {
-        G.moveDrink(st, id, start || now, now);
-      }
+      } else if (moved) G.moveDrink(st, id, start || now, now);
       G.setPortion(st, target, size);
     }
-    if (!id || old !== start) { view = start ? Math.max(0, now - start - PAST + 30 * MIN) : 0; panAt = now; }
+    if (moved) { view = start ? Math.max(0, now - start - PAST + 30 * MIN) : 0; panAt = now; }
     buzz(15); await persist(); closeSheets(); refresh();
   });
 

@@ -36,7 +36,7 @@
 
     <div id="chartWrap" class="chartWrap">
       <canvas id="chart"></canvas>
-      <div id="mode" class="mode" aria-label="Next rounds" hidden><button data-v="1">hold</button><button data-v="0">just one</button></div>
+      <div id="mode" class="mode" role="group" aria-label="Next rounds" hidden><button data-v="1">hold</button><button data-v="0">just one</button></div>
     </div>
   </main>
 
@@ -60,9 +60,9 @@
 <div id="feelSheet" class="sheet" hidden>
   <h3>How’s it feel?</h3>
   <div class="feelChoices">
-    <button data-feel="meh"><b>Not yet</b><small>zone up · next round sooner</small></button>
+    <button data-feel="meh"><b>Not yet</b><small>zone up</small></button>
     <button data-feel="perfect"><b>Just right</b><small>zone centers here</small></button>
-    <button data-feel="too much"><b>Too much</b><small>zone down · next round later</small></button>
+    <button data-feel="too much"><b>Too much</b><small>zone down</small></button>
   </div>
 </div>
 
@@ -104,9 +104,9 @@
   <div class="infoBody">
     <div class="infoItem"><i class="sw curve"></i><div><b>Your curve</b><p>Your estimated BAC from what you’ve logged. The haze covers 8 in 10 bodies like yours; you could land outside it.</p></div></div>
     <div class="infoItem"><i class="sw zone"></i><div><b>The zone</b><p>Where your nights go best. Drag its edges, or tap yourself to say how it feels.</p></div></div>
-    <div class="infoItem"><i class="sw next"></i><div><b>The plan</b><p>Rounds timed to land as the last one fades. Drag the next one anywhere, or drop another glass in the future; the rest follows. Hold plans every round to keep you in the zone; Just one shows only the round you place.</p></div></div>
-    <div class="infoItem"><i class="sw record"></i><div><b>Glasses</b><p>Tap one to pour it, log it or plan it. Drag one onto the graph to place it in time, or swipe the row sideways to look back. Slide a logged glass to move it; tap it to change or remove it. Counted as standard drinks: a cocktail is a bit more than one, a bottle of soju 2½, sipped over an hour or until your next drink.</p></div></div>
-    <div class="infoItem"><i class="sw food"></i><div><b>Food</b><p>A meal slows and lowers what follows for about three hours, marked along the bottom of the graph. Ate puts one at your first glass until you log your own with Meal.</p></div></div>
+    <div class="infoItem"><i class="sw next"></i><div><b>The plan</b><p>Rounds timed to land as the last one fades. Drag ahead on the graph, or drop a glass there, to place the next one; the rest follows. Above the graph, “hold” plans every round to keep you in the zone and “just one” shows only the round you place.</p></div></div>
+    <div class="infoItem"><i class="sw record"></i><div><b>Glasses</b><p>Tap one to add it, now or earlier, or to plan it ahead. Drag one onto the graph to place it in time, or swipe the row sideways to look back. Slide a logged glass to move it; tap it to change or remove it. Counted as standard drinks: a cocktail is a bit more than one, a bottle of soju 2½, sipped over an hour or until your next drink.</p></div></div>
+    <div class="infoItem"><i class="sw food"></i><div><b>Food</b><p>A meal slows and lowers what follows for about three hours, marked along the bottom of the graph. If you’ve eaten, one is assumed at your first glass: slide it to when you really ate, or tap it to remove it. Log any others with Meal.</p></div></div>
     <div class="you">
       <div class="q">Your numbers</div>
       <div class="youGrid">

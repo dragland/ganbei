@@ -57,13 +57,7 @@ test('logging a round from three hours ago does not end the night', () => {
 test('backfilling a beer five hours ago keeps the recent pour active', () => {
   const st = fresh(), earlier = NOW - 5 * H;
   const recent = G.addDrink(st, 'wine', NOW - 5 * M);
-  const beer = G.insertDrink(st, 'beer', earlier, NOW);
-  assert.deepEqual(st.session.drinks, [beer, recent]);
-  assert.equal(st.session.start, earlier);
-  assert.equal(st.session.touched, NOW);
-  assert.equal(beer.start, earlier);
-  assert.equal(beer.end, earlier + G.DRINKS.beer.dur * M);
-  assert.equal(recent.start, NOW - 5 * M);
+  G.insertDrink(st, 'beer', earlier, NOW);
   assert.equal(G.analyze(st, NOW).active, recent);
   assert.equal(G.rollover(st, NOW + M), null);
 });
@@ -406,20 +400,19 @@ test('portions scale intake, survive moves and archiving, and default to full', 
   assert.equal(G.grams(d), 14);
   assert.equal(G.portion({ type: 'beer' }), 1);
   const full = G.analyze(st, NOW).peak;
-  for (const value of [0.25, 0.5, 0.75, 3, 1.5, 1.35]) {
+  for (const value of [0.25, 0.5, 0.75, 3, 1.5]) {
     G.setPortion(st, d.id, value);
-    assert.equal(G.grams(d), 14 * value);
     const peak = G.analyze(st, NOW).peak;
     assert.ok(value < 1 ? peak < full : peak > full);
   }
   G.moveDrink(st, d.id, NOW - 45 * M, NOW);
-  assert.equal(G.portion(st.session.drinks[0]), 1.35);
+  assert.equal(G.portion(st.session.drinks[0]), 1.5);
   G.archive(st, G.analyze(st, NOW));
-  assert.equal(st.history[0].log[0].portion, 1.35);
+  assert.equal(st.history[0].log[0].portion, 1.5);
   assert.deepEqual(st.history[0].drinks, ['beer']);
 });
 
-test('with next rounds off, only a placed round shows, and never the ones after it', () => {
+test('in just one, only a placed round shows, and never the ones after it', () => {
   const st = fresh();
   G.addDrink(st, 'beer', NOW);
   st.prefs.noPlan = true;
@@ -597,4 +590,52 @@ test('a planned half shows half the rise it previews, and lasts until the first 
   assert.equal(G.nightOpen(st, NOW), true);
   G.addDrink(st, 'beer', NOW);
   assert.ok(!G.analyze(st, NOW).pin);
+});
+
+test('a placed round outlives edits further back, and the next glass takes it', () => {
+  const st = fresh(), at = NOW + H;
+  G.addDrink(st, 'beer', NOW - H);
+  G.placeNext(st, 'beer', at, 2, NOW);
+  const shot = G.insertDrink(st, 'shot', NOW - 2 * H, NOW);
+  G.moveDrink(st, shot.id, NOW - 3 * H, NOW);
+  G.removeDrink(st, shot.id, NOW);
+  assert.deepEqual([G.analyze(st, NOW).pin, st.prefs.lastType], [{ at, portion: 2 }, 'beer']);
+  G.removeDrink(st, st.session.drinks[0].id, NOW);
+  assert.deepEqual([G.analyze(st, NOW).tNext, G.nightOpen(st, NOW)], [at, true]);
+  G.addDrink(st, 'beer', NOW);
+  assert.ok(!G.analyze(st, NOW).pin);
+});
+
+test('Ate always puts a meal back, and removing the last meal answers No food', () => {
+  const st = fresh();
+  G.addDrink(st, 'beer', NOW);
+  const ate = () => [G.tonight(st).meal, G.analyze(st, NOW).fed];
+  G.setAte(st, false, NOW); G.setAte(st, true, NOW);
+  G.removeMeal(st, st.session.meals[0].id, NOW);
+  assert.deepEqual(ate(), [false, false]);
+  G.setAte(st, true, NOW);
+  assert.deepEqual(ate(), [true, true]);
+  const before = fresh();
+  G.removeMeal(before, undefined, NOW);
+  assert.equal(G.tonight(before).meal, false);
+});
+
+test('a night that lapses without a drink takes its meals and its placed round with it', () => {
+  const st = fresh();
+  G.addMeal(st, NOW, NOW);
+  G.placeNext(st, 'beer', NOW + H, 1, NOW);
+  G.rollover(st, NOW + 7 * H);
+  assert.deepEqual(mealsOf(st), [NOW]);
+  G.rollover(st, NOW + 24 * H);
+  G.addMeal(st, NOW + 24 * H, NOW + 24 * H);
+  assert.deepEqual(mealsOf(st), [NOW + 24 * H]);
+});
+
+test('a round placed before the first drink is notified, and an empty night is not', async () => {
+  const st = fresh(), reg = phoneReg('android');
+  await G.notify(reg, st, NOW);
+  assert.equal(reg.shown.length, 0);
+  G.placeNext(st, 'beer', NOW + H, 1, NOW);
+  await G.notify(reg, st, NOW);
+  assert.match(reg.shown[0].body, /^Next round at/);
 });

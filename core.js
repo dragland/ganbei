@@ -61,8 +61,10 @@ async function load() {
   // Another version may have stored a drink kind this one doesn't know.
   if (!DRINKS[st.prefs.lastType]) st.prefs.lastType = 'beer';
   if (st.session) { st.session.drinks = st.session.drinks.filter(d => DRINKS[d.type]); if (!st.session.drinks.length) st.session = null; }
-  // A session with `meal` but no `meals` comes from an older version: it ate once, at its start.
+  // Sessions stored before `meals` carry a `meal` flag: one meal, at the start.
   if (st.session && !st.session.meals) { const se = st.session; se.meals = se.meal ? [guess(se.start)] : []; delete se.meal; }
+  // Older versions stored a placed round as its time alone.
+  if (st.session?.nextAt) { st.session.next = { at: st.session.nextAt, portion: 1 }; delete st.session.nextAt; }
   return st;
 }
 let chan;
@@ -268,7 +270,8 @@ function tidy(st, now) {
   if (!se.drinks.length) {
     st.session = null;
     st.prefs.meals = se.meals.filter(m => !m.guess);
-    if (st.prefs.meals.length) st.prefs.nightAt = now;
+    if (se.next) st.prefs.next = se.next;
+    if (se.next || st.prefs.meals.length) st.prefs.nightAt = now;
     return;
   }
   se.drinks.sort((a, b) => a.start - b.start);
@@ -278,7 +281,15 @@ function tidy(st, now) {
   });
   se.start = se.drinks[0].start;
   se.touched = now;
-  delete se.next;
+}
+
+// The night's latest glass is the round the user placed, and the kind the next one is planned as. A forgotten earlier one is neither.
+function log(st, d, now) {
+  const se = st.session;
+  se.drinks.push(d);
+  tidy(st, now);
+  if (se.drinks.at(-1) === d) { delete se.next; st.prefs.lastType = d.type; }
+  return d;
 }
 
 // dur, when given, is the minutes this glass is nursed instead of its usual time.
@@ -287,19 +298,14 @@ function addDrink(st, type, now, dur) {
   finishActive(st, now);
   const d = { id: now + Math.random(), type, start: now };
   if (dur) d.dur = dur;
-  st.session.drinks.push(d);
-  tidy(st, now);
-  st.prefs.lastType = type;
-  return d;
+  return log(st, d, now);
 }
 
 function insertDrink(st, type, t, now) {
   if (!st.session) startNight(st, t, now);
   const d = { id: now + Math.random(), type, start: t };
   if (sipped(d) && sipEnd(d) <= now) d.end = sipEnd(d);
-  st.session.drinks.push(d);
-  tidy(st, now);
-  return d;
+  return log(st, d, now);
 }
 
 function reopenBehind(se, d) { se.drinks.forEach(x => { if (x !== d && x.end === d.start) x.end = null; }); }
@@ -347,7 +353,7 @@ function pour(st, type, now) {
 
 function tonight(st) {
   const se = st.session;
-  return { meal: mealList(st).length > 0 || (!se && st.prefs.meal), vibe: se ? se.vibe : st.prefs.vibe, zone: se ? se.zone : st.prefs.zone };
+  return { meal: meals(st, 0).length > 0, vibe: se ? se.vibe : st.prefs.vibe, zone: se ? se.zone : st.prefs.zone };
 }
 
 // Before the first drink, meals wait in prefs. With none logged, Ate guesses one at the first glass, which moves with that glass.
@@ -375,20 +381,21 @@ function moveMeal(st, id, t, now) {
   return m;
 }
 
+// Removing the last one, or the guess before the first drink, answers No food.
 function removeMeal(st, id, now) {
   const list = mealList(st), i = list.findIndex(x => x.id === id);
-  if (i < 0) return null;
+  if (i >= 0) list.splice(i, 1);
+  if (!list.length) st.prefs.meal = false;
   if (st.session) st.session.touched = now;
-  return list.splice(i, 1)[0];
 }
 
-// The Ate / No food answer. No food sets the logged meals aside; Ate brings them back, or guesses one.
+// No food sets the logged meals aside; Ate brings them back, or guesses one.
 function setAte(st, ate, now) {
   st.prefs.meal = ate;
   const se = st.session, home = se || st.prefs, list = mealList(st);
   if (se) se.touched = now;
   if (!ate && list.length) { home.uneaten = list; home.meals = []; }
-  if (ate && !list.length) home.meals = home.uneaten || (se ? [guess(se.start)] : []);
+  if (ate && !list.length) { home.meals = home.uneaten || (se ? [guess(se.start)] : []); delete home.uneaten; }
 }
 
 // Minutes between rounds so one drink of D raises BAC by at most .10 an hour (.08 with some flush, .065 with a lot).
@@ -668,7 +675,10 @@ function due(st, now) {
 
 function rollover(st, now) {
   const se = st.session;
-  if (!se || !se.drinks.length) return null;
+  if (!se) {
+    if (!nightOpen(st, now)) resetTonight(st, null); // it lapsed without a drink
+    return null;
+  }
   const touched = se.touched || Math.max(...se.drinks.map(d => d.start));
   if (now - touched < 3 * HOUR) return null;
   const an = analyze(st, now);
@@ -719,7 +729,7 @@ function notify(reg, st, now, an) {
 async function showNotif(reg, st, now, an) {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   const at = lastAt = Math.max(Date.now(), lastAt + 1);
-  an = st.profile && st.session && (an || analyze(st, now));
+  an = st.profile && (an || analyze(st, now));
   const txt = an && notifText(an);
   if (txt) {
     const actions = [];

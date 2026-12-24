@@ -3,7 +3,7 @@ html, body { margin: 0; height: 100%; }
 body {
   background: var(--bg, none); background-color: var(--bg-solid); color: var(--ink);
   font-family: var(--body-font); font-size: var(--body-size, 15px);
-  -webkit-tap-highlight-color: transparent; user-select: none; overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; overscroll-behavior: none;
   font-variant-numeric: lining-nums;
 }
 body::after {
