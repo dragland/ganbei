@@ -13,13 +13,12 @@ Paces a night out: log your drinks, watch the curve, know when the next round la
 ## How It Works
 
 - Your zone is what you call buzzed to what you call too far, in drinks, turned into a blood alcohol band for your build
-- Tap a glass when you pour; the curve is your estimated BAC, the haze its uncertainty
-- It counts down to the next round, timed to keep you in the zone without tipping over
-- Drag a glass into the past for the round you forgot, or into the future to see where it would land
+- Tap a glass and set how much, down to a quarter; the curve is your estimated BAC, the haze its uncertainty
+- It counts down to the next round, timed to keep you in the zone, or waits for you to place one
+- Drag a glass into the past for the round you forgot, or into the future to plan the next one
+- Log a meal and the drinks after it hit slower and lower for about three hours
 - Tell it how you feel and the zone moves to match
 - Four bars to drink in: Night Orchid, Saturn Lounge, Emerald Daisy and Café L’Inferno
-
-An estimate, never a guide to driving.
 
 ## Run It
 

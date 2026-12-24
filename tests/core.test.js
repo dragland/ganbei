@@ -54,6 +54,14 @@ test('logging a round from three hours ago does not end the night', () => {
   assert.ok(st.session);
 });
 
+test('backfilling a beer five hours ago keeps the recent pour active', () => {
+  const st = fresh(), earlier = NOW - 5 * H;
+  const recent = G.addDrink(st, 'wine', NOW - 5 * M);
+  G.insertDrink(st, 'beer', earlier, NOW);
+  assert.equal(G.analyze(st, NOW).active, recent);
+  assert.equal(G.rollover(st, NOW + M), null);
+});
+
 test('a slow evening stays one night', () => {
   const st = fresh();
   G.addDrink(st, 'beer', NOW);
@@ -87,7 +95,7 @@ test('a round pinned earlier than the plan holds until it arrives, then says go'
   G.addDrink(st, 'shot', NOW - 15 * M);
   G.addDrink(st, 'shot', NOW);
   const pin = NOW + 20 * M;
-  st.session.nextAt = pin;
+  st.session.next = { at: pin, portion: 1 };
   assert.equal(G.analyze(st, NOW + 19.6 * M).tNext, pin);
   assert.equal(G.analyze(st, pin + M).state === 'go' || G.analyze(st, pin + M).state === 'ease', true);
 });
@@ -95,8 +103,8 @@ test('a round pinned earlier than the plan holds until it arrives, then says go'
 test('a pin further out than the plan can see is ignored', () => {
   const st = fresh();
   G.addDrink(st, 'beer', NOW);
-  st.session.nextAt = NOW + 4 * H;
-  assert.equal(G.analyze(st, NOW).pinned, false);
+  st.session.next = { at: NOW + 4 * H, portion: 1 };
+  assert.ok(!G.analyze(st, NOW).pin);
 });
 
 test('five beers over two hours after dinner peak in a plausible range for a 150 lb man', () => {
@@ -215,7 +223,7 @@ test('dragging a different glass into the future previews the plan that dropping
   st.profile = { ...profile(), weightKg: 100 };
   G.addDrink(st, 'soju', NOW - 90 * M);
   const t = NOW + 20 * M, preview = G.analyze(st, NOW).whatIf(t, 'beer').plan;
-  st.prefs.lastType = 'beer'; st.session.nextAt = t;
+  st.prefs.lastType = 'beer'; st.session.next = { at: t, portion: 1 };
   assert.deepEqual(G.analyze(st, NOW).plan.slice(1), preview);
 });
 
@@ -384,4 +392,260 @@ test('on Android an update replaces the notification without it ever leaving the
   await G.notify(reg, st, NOW + 2 * M);
   assert.equal(reg.closed, 0);
   assert.deepEqual(reg.shown.map(n => n.timestamp), [NOW + 2 * M]);
+});
+
+test('portions scale intake, survive moves and archiving, and default to full', () => {
+  const st = fresh();
+  const d = G.insertDrink(st, 'beer', NOW - 40 * M, NOW);
+  assert.equal(G.grams(d), 14);
+  assert.equal(G.portion({ type: 'beer' }), 1);
+  const full = G.analyze(st, NOW).peak;
+  for (const value of [0.25, 0.5, 0.75, 3, 1.5]) {
+    G.setPortion(st, d.id, value);
+    const peak = G.analyze(st, NOW).peak;
+    assert.ok(value < 1 ? peak < full : peak > full);
+  }
+  G.moveDrink(st, d.id, NOW - 45 * M, NOW);
+  assert.equal(G.portion(st.session.drinks[0]), 1.5);
+  G.archive(st, G.analyze(st, NOW));
+  assert.equal(st.history[0].log[0].portion, 1.5);
+  assert.deepEqual(st.history[0].drinks, ['beer']);
+});
+
+test('in just one, only a placed round shows, and never the ones after it', () => {
+  const st = fresh();
+  G.addDrink(st, 'beer', NOW);
+  st.prefs.noPlan = true;
+  const t = NOW + 45 * M;
+  assert.equal(G.analyze(st, t).state, 'track');
+  const pin = t + 30 * M, preview = G.analyze(st, t).whatIf(pin, 'beer');
+  st.session.next = { at: pin, portion: 1 };
+  const an = G.analyze(st, t);
+  assert.deepEqual([an.plan, an.state], [[pin], 'wait']);
+  assert.deepEqual([...preview.curve], [...an.pl50]);
+  assert.equal(G.analyze(st, pin).state, 'go');
+  assert.equal(G.analyze(st, pin + 11 * M).state, 'track');
+  G.beginNight(st, t);
+  assert.equal(st.prefs.noPlan, undefined);
+});
+
+test('12-hour wine backfill leaves the recent meal and current BAC distribution intact', () => {
+  for (const meal of [true, false]) {
+    const st = fresh();
+    st.prefs.meal = meal;
+    G.addDrink(st, 'beer', NOW - H);
+    G.addDrink(st, 'beer', NOW - 30 * M);
+    const before = G.analyze(st, NOW);
+    G.insertDrink(st, 'wine', NOW - 12 * H, NOW);
+    const after = G.analyze(st, NOW);
+    assert.equal(after.fed, before.fed);
+    assert.equal(after.feel, before.feel);
+    assert.ok(after.p50[60] > 0);
+    for (const q of ['p10', 'p50', 'p90']) {
+      assert.ok(Math.abs(after[q][after.kNow - 1] - before[q][before.kNow - 1]) < 0.0001);
+    }
+  }
+});
+
+test('an old glass alone rounds to zero now, and a meal counts where it is logged', () => {
+  const st = fresh();
+  G.insertDrink(st, 'wine', NOW - 12 * H, NOW);
+  const old = G.analyze(st, NOW);
+  assert.equal(G.bac(old.p90[old.kNow - 1]), '.000');
+  G.insertDrink(st, 'beer', NOW - H, NOW);
+  assert.equal(G.analyze(st, NOW).fed, false);
+  G.moveMeal(st, st.session.meals[0].id, NOW - 90 * M, NOW);
+  assert.equal(G.analyze(st, NOW).fed, true);
+});
+
+test('a gap never discards residual alcohol or invents a second meal mid-session', () => {
+  const st = fresh();
+  G.addDrink(st, 'soju', NOW - 5 * H);
+  G.addDrink(st, 'soju', NOW - 4.5 * H);
+  G.addDrink(st, 'beer', NOW - 5 * M);
+  const a = G.analyze(st, NOW);
+  assert.equal(a.fed, false);
+  assert.ok(a.med > 0.005);
+});
+
+test('BAC bands stay ordered and finite through absorption and clearance', () => {
+  for (const meal of [false, true]) for (const weightKg of [50, 75, 110]) {
+    const st = fresh();
+    st.profile.weightKg = weightKg;
+    st.prefs.meal = meal;
+    const d = G.insertDrink(st, 'wine', NOW - 90 * M, NOW);
+    G.setPortion(st, d.id, 1.5);
+    const a = G.analyze(st, NOW);
+    for (const [low, mid, high] of [[a.p10, a.p50, a.p90], [a.pl10, a.pl50, a.pl90]]) {
+      for (let i = 0; i < mid.length; i++)
+        assert.ok(0 <= low[i] && low[i] <= mid[i] && mid[i] <= high[i] && Number.isFinite(high[i]));
+    }
+    assert.ok(a.peak > 0 && a.peak <= G.grams(d) / (14 / G.personal(st.profile, false).perDrink) * 1.2);
+  }
+});
+
+test('a late meal lowers what comes after it, and only after it', () => {
+  const peakAfter = withMeal => {
+    const st = fresh();
+    st.prefs.meal = false;
+    G.addDrink(st, 'beer', NOW - 2 * H);
+    if (withMeal) G.addMeal(st, NOW - 10 * M, NOW);
+    G.addDrink(st, 'cocktail', NOW);
+    const a = G.analyze(st, NOW);
+    return { now: a.med, before: a.p50[a.kNow - 30], peak: Math.max(...a.pl50) };
+  };
+  const fasted = peakAfter(false), fed = peakAfter(true);
+  assert.equal(fed.before, fasted.before);
+  assert.ok(fed.peak < fasted.peak - 0.003);
+});
+
+test('Ate places one meal at the first glass; No food sets every meal aside and Ate brings them back', () => {
+  const st = fresh();
+  G.insertDrink(st, 'beer', NOW - H, NOW);
+  assert.deepEqual(st.session.meals.map(m => m.start), [NOW - H]);
+  G.insertDrink(st, 'wine', NOW - 3 * H, NOW);
+  assert.deepEqual(st.session.meals.map(m => m.start), [NOW - H]);
+  G.addMeal(st, NOW - 10 * M, NOW);
+  G.setAte(st, false, NOW);
+  assert.equal(st.session.meals.length, 0);
+  assert.equal(G.tonight(st).meal, false);
+  G.setAte(st, true, NOW);
+  assert.deepEqual(st.session.meals.map(m => m.start), [NOW - H, NOW - 10 * M]);
+});
+
+test('a meal logged before the first drink joins the night', () => {
+  const st = fresh();
+  st.prefs.meal = false;
+  G.beginNight(st, NOW - H);
+  G.addMeal(st, NOW - 40 * M, NOW);
+  assert.equal(G.analyze(st, NOW).fed, true);
+  G.addDrink(st, 'beer', NOW);
+  assert.deepEqual(st.session.meals.map(m => m.start), [NOW - 40 * M]);
+  assert.equal(st.prefs.meals, undefined);
+  G.archive(st, G.analyze(st, NOW + 5 * H));
+  assert.deepEqual(st.history[0].meals, [NOW - 40 * M]);
+});
+
+const mealsOf = st => G.mealList(st).map(m => m.start);
+
+test('the guessed meal follows its glass, but stays put once the user moves it', () => {
+  const st = fresh();
+  const d = G.addDrink(st, 'beer', NOW);
+  G.moveDrink(st, d.id, NOW - 2 * H, NOW);
+  assert.deepEqual(mealsOf(st), [NOW - 2 * H]);
+  G.moveMeal(st, st.session.meals[0].id, NOW - H, NOW);
+  G.moveDrink(st, d.id, NOW - H, NOW);
+  G.moveDrink(st, d.id, NOW - 3 * H, NOW);
+  assert.deepEqual(mealsOf(st), [NOW - H]);
+});
+
+test('moving the first glass past the second leaves the guessed meal at whichever is now first', () => {
+  const st = fresh();
+  const d = G.addDrink(st, 'beer', NOW - 2 * H);
+  G.addDrink(st, 'beer', NOW - H);
+  G.moveDrink(st, d.id, NOW - 10 * M, NOW);
+  assert.deepEqual(mealsOf(st), [NOW - H]);
+});
+
+test('a meal the user logged replaces the guess, wherever the first glass lands', () => {
+  const st = fresh();
+  G.addMeal(st, NOW, NOW);
+  G.insertDrink(st, 'beer', NOW - 30 * M, NOW);
+  assert.deepEqual(mealsOf(st), [NOW]);
+});
+
+test('removing the only glass keeps logged meals and drops the guess', () => {
+  const st = fresh();
+  G.removeDrink(st, G.addDrink(st, 'beer', NOW).id, NOW);
+  assert.deepEqual(mealsOf(st), []);
+  G.addMeal(st, NOW - H, NOW);
+  G.removeDrink(st, G.addDrink(st, 'beer', NOW).id, NOW);
+  assert.deepEqual(mealsOf(st), [NOW - H]);
+  G.addDrink(st, 'beer', NOW + 5 * M);
+  assert.deepEqual(mealsOf(st), [NOW - H]);
+});
+
+test('logging a meal keeps the night open, and a closed night’s meals never join the next', () => {
+  const st = fresh();
+  G.beginNight(st, NOW - 9 * H);
+  assert.equal(G.nightOpen(st, NOW), false);
+  G.addMeal(st, NOW, NOW);
+  assert.equal(G.nightOpen(st, NOW), true);
+  G.addDrink(st, 'beer', NOW + 24 * H);
+  assert.deepEqual(mealsOf(st), [NOW + 24 * H]);
+});
+
+test('Ate before the first drink counts as fed now', () => {
+  assert.equal(G.analyze(fresh(), NOW).fed, true);
+});
+
+test('a planned half shows half the rise it previews, and lasts until the first pour', () => {
+  const st = fresh(), at = NOW + H;
+  st.prefs.noPlan = true;
+  const preview = G.analyze(st, NOW).whatIf(at, 'wine', 0.5), whole = G.analyze(st, NOW).whatIf(at, 'wine');
+  assert.ok(preview.peak < whole.peak * 0.7);
+  G.placeNext(st, 'wine', at, 0.5, NOW);
+  const an = G.analyze(st, NOW);
+  assert.deepEqual([an.state, an.plan, [...an.pl50]], ['wait', [at], [...preview.curve]]);
+  assert.equal(G.nightOpen(st, NOW), true);
+  G.addDrink(st, 'beer', NOW);
+  assert.ok(!G.analyze(st, NOW).pin);
+});
+
+test('a placed round outlives edits further back, and the next glass takes it', () => {
+  const st = fresh(), at = NOW + H;
+  G.addDrink(st, 'beer', NOW - H);
+  G.placeNext(st, 'beer', at, 2, NOW);
+  const shot = G.insertDrink(st, 'shot', NOW - 2 * H, NOW);
+  G.moveDrink(st, shot.id, NOW - 3 * H, NOW);
+  G.removeDrink(st, shot.id, NOW);
+  assert.deepEqual([G.analyze(st, NOW).pin, st.prefs.lastType], [{ at, portion: 2 }, 'beer']);
+  G.removeDrink(st, st.session.drinks[0].id, NOW);
+  assert.deepEqual([G.analyze(st, NOW).tNext, G.nightOpen(st, NOW)], [at, true]);
+  G.addDrink(st, 'beer', NOW);
+  assert.ok(!G.analyze(st, NOW).pin);
+});
+
+test('Ate always puts a meal back, and removing the last meal answers No food', () => {
+  const st = fresh();
+  G.addDrink(st, 'beer', NOW);
+  const ate = () => [G.tonight(st).meal, G.analyze(st, NOW).fed];
+  G.setAte(st, false, NOW); G.setAte(st, true, NOW);
+  G.removeMeal(st, st.session.meals[0].id, NOW);
+  assert.deepEqual(ate(), [false, false]);
+  G.setAte(st, true, NOW);
+  assert.deepEqual(ate(), [true, true]);
+  const before = fresh();
+  G.removeMeal(before, undefined, NOW);
+  assert.equal(G.tonight(before).meal, false);
+});
+
+test('a night that lapses without a drink takes its meals and its placed round with it', () => {
+  const st = fresh();
+  G.addMeal(st, NOW, NOW);
+  G.placeNext(st, 'beer', NOW + H, 1, NOW);
+  G.rollover(st, NOW + 7 * H);
+  assert.deepEqual(mealsOf(st), [NOW]);
+  G.rollover(st, NOW + 24 * H);
+  G.addMeal(st, NOW + 24 * H, NOW + 24 * H);
+  assert.deepEqual(mealsOf(st), [NOW + 24 * H]);
+});
+
+test('a round placed before the first drink is notified, and an empty night is not', async () => {
+  const st = fresh(), reg = phoneReg('android');
+  await G.notify(reg, st, NOW);
+  assert.equal(reg.shown.length, 0);
+  G.placeNext(st, 'beer', NOW + H, 1, NOW);
+  await G.notify(reg, st, NOW);
+  assert.match(reg.shown[0].body, /^Next round at/);
+});
+
+test('the notification offers and pours the placed size, but only of the placed drink', async () => {
+  const placed = () => { const st = nightOn(); G.placeNext(st, 'shot', NOW + 10 * M, 2.5, NOW); return st; };
+  const st = placed(), reg = phoneReg('android');
+  await G.notify(reg, st, NOW);
+  assert.ok(reg.shown[0].actions.some(a => a.title === '+2½ Shot'));
+  assert.equal(G.portion(G.pour(st, 'shot', NOW)), 2.5);
+  assert.equal(G.portion(G.pour(st, 'shot', NOW + M)), 1);
+  assert.equal(G.portion(G.pour(placed(), 'beer', NOW)), 1);
 });

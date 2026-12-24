@@ -20,8 +20,12 @@ A static PWA with no build step and no backend. State lives in IndexedDB on the 
 - `tests/bars.test.js` checks the registration, load order, scoping, variables and precaching.
 - A bar changes only the skin. The layout, where each control sits, and the header's right side stay the same in every bar.
 - A new font's notice goes in `fonts/OFL.txt`. A subset of a font with a Reserved Font Name gets a new name (`Ganbei Josefin`, `Ganbei Marcellus`).
-- Drinks change only through `core.js` (`addDrink`, `insertDrink`, `moveDrink`, `removeDrink`), which keeps at most one glass open.
+- Drinks change only through `core.js` (`addDrink`, `insertDrink`, `moveDrink`, `removeDrink`, `setPortion`), which keeps at most one glass open. A drink without `portion` is one whole glass; `pour`, which the notification's button calls, takes the placed round's size.
+- Meals change only through `core.js` (`addMeal`, `moveMeal`, `removeMeal`, `setAte`). The model reads meal times, never the first drink. Before the first drink they wait in `prefs.meals`. If none is logged by then, `prefs.meal` (Ate) puts a `guess` at the first glass. The guess counts alongside meals logged later. It moves with its glass, not with a backfill, until the user moves it.
+- `next` (in the session, or in prefs before the first drink) is the round the user placed. A new latest glass clears it; an edit further back does not. `prefs.noPlan` hides the suggested rounds, so only a placed one shows.
+- `resetTonight` clears what lasts one night. A new way to start or end a night goes through it.
 - A night starts and ends only through `core.js` (`beginNight`, `endNight`). `due` decides what shows before the main screen.
 - The app offers a new night only when it opens or comes back to the front, never from the timed refresh, or it covers a check-in that comes due.
 - Keys and certificates never go in the repo; `.gitignore` blocks them.
 - `node --test tests/` passes before a change lands.
+- `#drinkStrip` and `#chart` act on pointer events and cancel `touchend`, so a control that needs a click can't go inside them.

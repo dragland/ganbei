@@ -3,7 +3,7 @@ html, body { margin: 0; height: 100%; }
 body {
   background: var(--bg, none); background-color: var(--bg-solid); color: var(--ink);
   font-family: var(--body-font); font-size: var(--body-size, 15px);
-  -webkit-tap-highlight-color: transparent; user-select: none; overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; overscroll-behavior: none;
   font-variant-numeric: lining-nums;
 }
 body::after {
@@ -51,11 +51,11 @@ body[data-state=go] .stateBig { color: var(--accent); }
 .seg[data-name=vibe] button small { display: block; margin-top: 2px; font-size: 11px; line-height: 14px; opacity: .85; letter-spacing: .04em; }
 .seg.wide { width: 100%; }
 
-.chartWrap { position: relative; flex: 1; min-height: 230px; margin: 6px 0 4px; }
+.chartWrap { position: relative; flex: 1; min-height: 230px; margin: 6px 0 0; }
 #chart { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
-footer { flex: none; padding: 10px 0 calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
-.drinkStrip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; touch-action: none; }
+footer { flex: none; padding: 0 0 calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
+.drinkStrip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; touch-action: none; }
 .drinkStrip button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 70px; border-radius: var(--radius); color: var(--muted); transition: color .15s, transform .08s; position: relative; }
 .drinkStrip button:active { transform: scale(.9); color: var(--ink); }
 .drinkStrip button:active .glyph { transform: translateY(-3px); transition: transform .1s; }
@@ -209,3 +209,25 @@ body[data-state=placing] .stateBig { color: var(--ink); text-shadow: none; }
   .barArt { top: 12px; width: 84px; margin-left: -42px; }
   .step .gh { display: none; }
 }
+
+#drinkSheet h3 { margin-bottom: 6px; }
+.dial { display: grid; grid-template-columns: auto 1fr; align-items: baseline; margin-top: 12px; font-size: 14px; color: var(--muted); }
+.dial[hidden] { display: none; }
+.dial output { text-align: right; color: var(--ink); }
+.dial input { grid-column: 1 / -1; width: 100%; height: 44px; margin: 0; background: none; appearance: none; }
+.dial input::-webkit-slider-runnable-track { height: 2px; background: var(--muted); border-radius: 1px; }
+.dial input::-moz-range-track { height: 2px; background: var(--muted); border-radius: 1px; }
+.dial input::-webkit-slider-thumb { appearance: none; width: 26px; height: 26px; margin-top: -12px; border-radius: 50%; background: var(--sel-bg); border: 1.5px solid var(--muted); }
+.dial input::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: var(--sel-bg); border: 1.5px solid var(--muted); }
+#saveDrink { background: var(--sel-bg); color: var(--sel-ink); }
+
+#when { position: relative; }
+/* NOW_STOP / (AGO.length - 1) in app.js. */
+#when.open::after { content: ''; position: absolute; bottom: 14px; left: calc(13px + (100% - 26px) * 22 / 31); width: 1px; height: 16px; background: var(--muted); pointer-events: none; }
+#when.open input { position: relative; z-index: 1; }
+
+.mode { position: absolute; right: 0; display: flex; gap: 14px; }
+.mode[hidden] { display: none; }
+.mode button { position: relative; padding: 0 0 3px; font: inherit; line-height: 18px; white-space: nowrap; color: var(--muted); border-bottom: 1px solid transparent; }
+.mode button.on { color: var(--ink); border-color: var(--accent); }
+.mode button::after { content: ''; position: absolute; inset: -14px -7px -10px; }

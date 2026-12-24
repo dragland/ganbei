@@ -21,7 +21,7 @@ const KM = 0.01;           // Michaelis-Menten constant, g/dL
 const HORIZON = 6 * 60;    // minutes simulated past now
 const PLAN_MIN = 3 * 60;   // minutes ahead the plan schedules rounds
 const SOON = 20000;        // ms
-const FED_MIN = 3 * 60;    // minutes into the night a meal stops slowing absorption
+const FED_MIN = 3 * 60;    // minutes after a meal that its effect is half gone
 
 const DB = {
   open() {
@@ -61,6 +61,10 @@ async function load() {
   // Another version may have stored a drink kind this one doesn't know.
   if (!DRINKS[st.prefs.lastType]) st.prefs.lastType = 'beer';
   if (st.session) { st.session.drinks = st.session.drinks.filter(d => DRINKS[d.type]); if (!st.session.drinks.length) st.session = null; }
+  // Sessions stored before `meals` carry a `meal` flag: one meal, at the start.
+  if (st.session && !st.session.meals) { const se = st.session; se.meals = se.meal ? [guess(se.start)] : []; delete se.meal; }
+  // Sessions stored before `next` carry the placed round's time in `nextAt`.
+  if (st.session?.nextAt) { st.session.next = { at: st.session.nextAt, portion: 1 }; delete st.session.nextAt; }
   return st;
 }
 let chan;
@@ -96,28 +100,39 @@ function mulberry32(a) {
   };
 }
 
-function particle(p, meal, gv = 0, gb = 0, gk = 0, gf = 0) {
+function particle(p, gv = 0, gb = 0, gk = 0, gf = 0) {
   const rates = b => ({
     ea: 1 - Math.exp(-b.ka * Math.exp(0.40 * gk) / 60),
     vmax: b.beta * Math.exp(0.20 * gb) * (1 + KM / 0.08),
     F: Math.min(1, Math.max(0.6, b.F + 0.05 * gf)),
   });
   const fast = baseParams(p, false);
-  return { vd: fast.vd * Math.exp(0.10 * gv), fast: rates(fast), fed: meal ? rates(baseParams(p, true)) : null };
+  return { vd: fast.vd * Math.exp(0.10 * gv), fast: rates(fast), fed: rates(baseParams(p, true)) };
 }
 
-function particles(p, meal, seed) {
-  const rnd = mulberry32(seed), out = [particle(p, meal)];
+function particles(p, seed) {
+  const rnd = mulberry32(seed), out = [particle(p)];
   const g = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
-  for (let i = 1; i < N_PARTICLES; i++) out.push(particle(p, meal, g(), g(), g(), g()));
+  for (let i = 1; i < N_PARTICLES; i++) out.push(particle(p, g(), g(), g(), g()));
   return out;
 }
 
-function rates(pt, i, fedIdx) {
-  if (!pt.fed || i > fedIdx + 30) return pt.fast;
-  if (i < fedIdx - 30) return pt.fed;
-  const w = (fedIdx + 30 - i) / 60, a = pt.fed, b = pt.fast;
+// w is how fed the stomach is, from 0 (empty) to 1.
+function rates(pt, w) {
+  if (!(w > 0)) return pt.fast;
+  if (w >= 1) return pt.fed;
+  const a = pt.fed, b = pt.fast;
   return { ea: b.ea + w * (a.ea - b.ea), vmax: b.vmax + w * (a.vmax - b.vmax), F: b.F + w * (a.F - b.F) };
+}
+
+// How fed each minute from t0 is: 1 from a meal until 2½ h after, easing to 0 at 3½ h.
+function fedWeights(meals, t0, n) {
+  const fw = new Float32Array(n);
+  for (const at of meals) {
+    const m = (at - t0) / MIN, end = m + FED_MIN + 30;
+    for (let i = Math.max(0, Math.floor(m)); i < Math.min(n, end); i++) fw[i] = Math.max(fw[i], Math.min(1, (end - i) / 60));
+  }
+  return fw;
 }
 
 // One minute of one particle swallowing g grams. s.S is grams in the gut, s.C is BAC.
@@ -128,21 +143,31 @@ function step(pt, r, s, g) {
   s.C = Math.max(0, s.C - r.vmax * s.C / (KM + s.C) / 60);
 }
 
-// inArr[i] is the grams swallowed during minute i. run calls rec(i, C) after each minute.
-function run(pt, inArr, from, to, S, C, rec, fedIdx = -Infinity) {
+// inArr[i] is the grams swallowed during minute i, fw[i + off] how fed. run calls rec(i, C) after each minute.
+function run(pt, inArr, from, to, S, C, rec, fw, off = 0) {
   const s = { S, C };
-  for (let i = from; i < to; i++) { step(pt, rates(pt, i, fedIdx), s, inArr[i]); if (rec) rec(i, s.C); }
+  for (let i = from; i < to; i++) { step(pt, rates(pt, fw[i + off]), s, inArr[i]); if (rec) rec(i, s.C); }
   return s;
 }
 
 const sipped = d => DRINKS[d.type].dur > 1;
 const sipEnd = d => d.start + (d.dur || DRINKS[d.type].dur) * MIN;
 
+const portion = d => d.portion || 1;
+const grams = d => DRINKS[d.type].g * portion(d);
+
+function setPortion(st, id, value) {
+  const d = st.session?.drinks.find(x => x.id === id);
+  if (!d) return;
+  if (value === 1) delete d.portion;
+  else d.portion = value;
+}
+
 function drinkSpan(d) {
   const s = d.start;
   let e = d.end != null ? d.end : sipEnd(d);
   if (e - s < MIN) e = s + MIN;
-  return { s, e, g: DRINKS[d.type].g };
+  return { s, e, g: grams(d) };
 }
 
 function addGrams(arr, t0, s, e, g) {
@@ -172,13 +197,13 @@ function columnQuantiles(rows, len, qs) {
 
 // Peak BAC from n standard drinks spaced over 2 hours after a meal, with average parameters.
 function anchorPeak(p, n) {
-  const pt = particle(p, true), len = 10 * 60, arr = new Float64Array(len);
+  const pt = particle(p), len = 10 * 60, arr = new Float64Array(len);
   for (let k = 0; k < n; k++) {
     const s = n === 1 ? 0 : k * 120 / (n - 1) * MIN;
     addGrams(arr, 0, s, s + 15 * MIN, 14);
   }
   let peak = 0;
-  run(pt, arr, 0, len, 0, 0, (i, C) => { if (C > peak) peak = C; }, Infinity);
+  run(pt, arr, 0, len, 0, 0, (i, C) => { if (C > peak) peak = C; }, new Float32Array(len).fill(1));
   return peak;
 }
 
@@ -232,13 +257,22 @@ function activeDrink(se, now) {
 
 function startNight(st, start, now) {
   const z = st.prefs.zone;
-  st.session = { id: now, seed: now % 2147483647, start, touched: now, meal: st.prefs.meal, vibe: st.prefs.vibe,
+  const meals = nightOpen(st, now) ? mealList(st) : [];
+  if (st.prefs.meal && !meals.length) meals.push(guess(start));
+  delete st.prefs.meals; delete st.prefs.uneaten; delete st.prefs.next;
+  st.session = { id: now, seed: now % 2147483647, start, touched: now, meals, vibe: st.prefs.vibe,
     zone: z ? { floor: z.floor, ceil: z.ceil } : null, drinks: [], feels: [] };
 }
 
 function tidy(st, now) {
   const se = st.session;
-  if (!se.drinks.length) { st.session = null; return; }
+  if (!se.drinks.length) {
+    st.session = null;
+    st.prefs.meals = se.meals.filter(m => !m.guess);
+    if (se.next) st.prefs.next = se.next;
+    if (se.next || st.prefs.meals.length) st.prefs.nightAt = now;
+    return;
+  }
   se.drinks.sort((a, b) => a.start - b.start);
   se.drinks.forEach((x, i) => {
     const nx = se.drinks[i + 1];
@@ -246,7 +280,14 @@ function tidy(st, now) {
   });
   se.start = se.drinks[0].start;
   se.touched = now;
-  se.nextAt = null;
+}
+
+function log(st, d, now) {
+  const se = st.session;
+  se.drinks.push(d);
+  tidy(st, now);
+  if (se.drinks.at(-1) === d) { delete se.next; st.prefs.lastType = d.type; }
+  return d;
 }
 
 // dur, when given, is the minutes this glass is nursed instead of its usual time.
@@ -255,19 +296,14 @@ function addDrink(st, type, now, dur) {
   finishActive(st, now);
   const d = { id: now + Math.random(), type, start: now };
   if (dur) d.dur = dur;
-  st.session.drinks.push(d);
-  tidy(st, now);
-  st.prefs.lastType = type;
-  return d;
+  return log(st, d, now);
 }
 
 function insertDrink(st, type, t, now) {
   if (!st.session) startNight(st, t, now);
   const d = { id: now + Math.random(), type, start: t };
   if (sipped(d) && sipEnd(d) <= now) d.end = sipEnd(d);
-  st.session.drinks.push(d);
-  tidy(st, now);
-  return d;
+  return log(st, d, now);
 }
 
 function reopenBehind(se, d) { se.drinks.forEach(x => { if (x !== d && x.end === d.start) x.end = null; }); }
@@ -277,6 +313,8 @@ function moveDrink(st, id, t, now) {
   if (!d) return null; // gone already, from another tab
   reopenBehind(se, d);
   if (d.end != null) { d.end += t - d.start; if (d.end > now) d.end = null; }
+  const meal = se.meals.find(m => m.guess && m.start === d.start);
+  if (meal) meal.start = Math.min(t, ...se.drinks.filter(x => x !== d && x.start >= d.start).map(x => x.start));
   d.start = t;
   tidy(st, now);
   return d;
@@ -291,6 +329,13 @@ function removeDrink(st, id, now) {
   return d;
 }
 
+function placeNext(st, type, at, portion, now) {
+  (st.session || st.prefs).next = { at, portion };
+  st.prefs.lastType = type;
+  if (!st.session) st.prefs.nightAt = now;
+}
+const unplace = st => { delete (st.session || st.prefs).next; };
+
 function finishActive(st, now) {
   const a = activeDrink(st.session, now);
   if (a) a.end = now;
@@ -299,13 +344,54 @@ function finishActive(st, now) {
 
 // A bottle the plan stretched out to fit is nursed for as long as the plan assumed.
 function pour(st, type, now) {
-  const stretch = DRINKS[type].slowest && type === st.prefs.lastType ? analyze(st, now).pourDur : null;
-  return addDrink(st, type, now, stretch);
+  const { pin, pourDur } = type === st.prefs.lastType ? analyze(st, now) : {};
+  const d = addDrink(st, type, now, DRINKS[type].slowest && pourDur);
+  if (pin) setPortion(st, d.id, pin.portion);
+  return d;
 }
 
 function tonight(st) {
   const se = st.session;
-  return { meal: se ? se.meal : st.prefs.meal, vibe: se ? se.vibe : st.prefs.vibe, zone: se ? se.zone : st.prefs.zone };
+  return { meal: meals(st, 0).length > 0, vibe: se ? se.vibe : st.prefs.vibe, zone: se ? se.zone : st.prefs.zone };
+}
+
+const guess = start => ({ id: start, type: 'meal', start, guess: true });
+const mealList = st => (st.session || st.prefs).meals ||= [];
+// Before the first drink the guess isn't stored, so it has no id.
+function meals(st, now) {
+  const list = mealList(st);
+  return !st.session && st.prefs.meal && !list.length ? [{ type: 'meal', start: now, guess: true }] : list;
+}
+
+function addMeal(st, t, now) {
+  const m = { id: now + Math.random(), type: 'meal', start: t };
+  mealList(st).push(m);
+  if (st.session) st.session.touched = now; else st.prefs.nightAt = now;
+  return m;
+}
+
+function moveMeal(st, id, t, now) {
+  const m = mealList(st).find(x => x.id === id);
+  if (!m) return null;
+  m.start = t;
+  delete m.guess;
+  if (st.session) st.session.touched = now;
+  return m;
+}
+
+function removeMeal(st, id, now) {
+  const list = mealList(st), i = list.findIndex(x => x.id === id);
+  if (i >= 0) list.splice(i, 1);
+  if (!list.length) st.prefs.meal = false;
+  if (st.session) st.session.touched = now;
+}
+
+function setAte(st, ate, now) {
+  st.prefs.meal = ate;
+  const se = st.session, home = se || st.prefs, list = mealList(st);
+  if (se) se.touched = now;
+  if (!ate && list.length) { home.uneaten = list; home.meals = []; }
+  if (ate && !list.length) { home.meals = home.uneaten || (se ? [guess(se.start)] : []); delete home.uneaten; }
 }
 
 // Minutes between rounds so one drink of D raises BAC by at most .10 an hour (.08 with some flush, .065 with a lot).
@@ -317,37 +403,41 @@ function spacing(p, D) {
 function analyze(st, now) {
   const p = st.profile, se = st.session;
   const drinks = se ? se.drinks : [];
-  const { vibe, meal, zone: z } = tonight(st);
+  const { vibe, zone: z } = tonight(st);
   const b = band(p, vibe);
   if (z) { Object.assign(b, clampZone(z)); b.target = (b.floor + b.ceil) / 2; }
   const empty = !drinks.length;
 
-  const pts = particles(p, meal, se ? se.seed : 1);
+  const pts = particles(p, se ? se.seed : 1);
   const spans = drinks.map(drinkSpan);
   const t0 = Math.floor((empty ? now : Math.min(...spans.map(x => x.s))) / MIN) * MIN - 10 * MIN;
   const kNow = Math.max(1, Math.floor((now - t0) / MIN));
-  const fedIdx = meal ? ((se ? se.start : now) + FED_MIN * MIN - t0) / MIN : -Infinity, fedAhead = fedIdx - kNow;
   const n = kNow + HORIZON;
+  const fw = fedWeights(meals(st, now).map(m => m.start), t0, n);
+  let settle = n; while (settle > kNow && !fw[settle - 1]) settle--;
+  settle -= kNow; // minutes from now until no meal is slowing absorption
   const arr = new Float64Array(n);
   for (const x of spans) addGrams(arr, t0, x.s, x.e, x.g);
 
   const traj = pts.map(() => new Float32Array(n));
   const atNow = pts.map((pt, j) => {
-    const r = run(pt, arr, 0, kNow, 0, 0, (i, C) => { traj[j][i] = C; }, fedIdx);
-    run(pt, arr, kNow, n, r.S, r.C, (i, C) => { traj[j][i] = C; }, fedIdx);
+    const record = (i, C) => { traj[j][i] = C; };
+    const r = run(pt, arr, 0, kNow, 0, 0, record, fw);
+    run(pt, arr, kNow, n, r.S, r.C, record, fw);
     return r;
   });
-  const [p50] = columnQuantiles(traj, n, [0.5]);
+  const [p10, p50, p90] = columnQuantiles(traj, n, [0.1, 0.5, 0.9]);
   const med = p50[kNow - 1];
   const slope = (p50[kNow - 1] - p50[Math.max(0, kNow - 11)]) / (Math.min(10, kNow - 1) || 1) * 60;
-  const hours = se ? (now - se.start) / HOUR : 0;
+  const hoursAt = i => { let k = i; while (k > 0 && p50[k - 1] >= 0.002) k--; return (i - k) / 60; };
+  const hours = hoursAt(kNow);
 
   const fut = arr.slice(kNow); // grams per minute from now on
   const type = st.prefs.lastType, D = DRINKS[type];
   const active = activeDrink(se, now);
 
   function curves(inp, qs) {
-    const tr = pts.map((pt, j) => { const a = new Float32Array(HORIZON); run(pt, inp, 0, HORIZON, atNow[j].S, atNow[j].C, (i, C) => { a[i] = C; }, fedAhead); return a; });
+    const tr = pts.map((pt, j) => { const a = new Float32Array(HORIZON); run(pt, inp, 0, HORIZON, atNow[j].S, atNow[j].C, (i, C) => { a[i] = C; }, fw, kNow); return a; });
     return columnQuantiles(tr, HORIZON, qs);
   }
   // Whether the 75th-percentile peak from minute fromMin on stays at or under lim, i.e. at most 40 of 160 particles
@@ -361,14 +451,14 @@ function analyze(st, now) {
       for (let i = 0; i < L; i++) {
         S[j * L + i] = x.S; Cs[j * L + i] = x.C;
         if (i === L - 1) break;
-        step(pt, rates(pt, i, fedAhead), x, inp[i]);
+        step(pt, rates(pt, fw[kNow + i]), x, inp[i]);
       }
     }
     return { S, C: Cs, L };
   }
   function fitsUnder(inp, fromMin, lim, pre) {
     let last = inp.length - 1; while (last >= 0 && inp[last] === 0) last--;
-    last = Math.max(last, Math.min(inp.length, Math.ceil(fedAhead) + 30)); // rates settle once the meal has worn off
+    last = Math.max(last, Math.min(inp.length, settle));
     let over = 0;
     const i0 = pre && fromMin < pre.L ? fromMin : 0;
     for (let j = 0; j < pts.length; j++) {
@@ -376,7 +466,7 @@ function analyze(st, now) {
       const x = i0 ? { S: pre.S[j * pre.L + i0], C: pre.C[j * pre.L + i0] } : { S: atNow[j].S, C: atNow[j].C };
       let prev = i0 ? x.C : Infinity;
       for (let i = i0; i < inp.length; i++) {
-        step(pt, rates(pt, i, fedAhead), x, inp[i]);
+        step(pt, rates(pt, fw[kNow + i]), x, inp[i]);
         if (i >= fromMin) {
           if (x.C > lim) { if (++over > allow) return false; break; }
           if (i > last && x.C <= prev) break;
@@ -442,29 +532,32 @@ function analyze(st, now) {
 
   const P = planner(D);
   let start = 0;
-  if (!empty) { const lastD = drinks[drinks.length - 1]; start = Math.max(0, Math.ceil((lastD.start + spacing(p, DRINKS[lastD.type]) * MIN - now) / MIN)); }
+  if (!empty) { const lastD = drinks[drinks.length - 1]; start = Math.max(0, Math.ceil((lastD.start + spacing(p, { g: grams(lastD) }) * MIN - now) / MIN)); }
   const sipLeft = open ? Math.ceil((open.sp.e - now) / MIN) : 0;
-  const pin = se && se.nextAt && se.nextAt > now - 10 * MIN && se.nextAt <= now + PLAN_MIN * MIN ? se.nextAt : null;
+  const next = (se || st.prefs).next, pin = next && next.at > now - 10 * MIN && next.at <= now + PLAN_MIN * MIN ? next : null;
+  const sized = (Dx, portion) => ({ ...Dx, g: Dx.g * portion });
   let plan;
+  const noPlan = !!st.prefs.noPlan;
+  const follow = (Q, inp, c) => noPlan ? { times: [], inp } : Q.pace(h => Q.plan(inp, c + (h ? Q.quick : Q.slow), 0, h));
   if (pin) {
-    const c = Math.max(0, Math.round((pin - now) / MIN)), first = withDrink(fut, c, D);
-    const rest = P.pace(h => P.plan(first, c + (h ? P.quick : P.slow), 0, h));
-    plan = { times: [pin, ...rest.times], inp: rest.inp, dur0: null };
-  } else plan = P.pace(h => P.plan(fut, h ? start : Math.max(start, sipLeft), 4 * 60, h, true));
+    const c = Math.max(0, Math.round((pin.at - now) / MIN)), rest = follow(P, withDrink(fut, c, sized(D, pin.portion)), c);
+    plan = { times: [pin.at, ...rest.times], inp: rest.inp, dur0: null };
+  } else if (noPlan) plan = { times: [], inp: fut };
+  else plan = P.pace(h => P.plan(fut, h ? start : Math.max(start, sipLeft), 4 * 60, h, true));
   const tNext = plan.times.length ? plan.times[0] : null;
   const [pl10, pl50, pl90] = curves(plan.inp, [0.1, 0.5, 0.9]);
 
-  function whatIf(tPour, t) {
+  function whatIf(tPour, t, portion = 1) {
     const Dx = DRINKS[t] || D;
     const c = Math.max(0, Math.round((tPour - now) / MIN));
-    const one = withDrink(fut, c, Dx);
+    const one = withDrink(fut, c, sized(Dx, portion));
     const [m1, h1] = curves(one, [0.5, 0.75]);
     let peak = 0, kPk = c, hi = 0, dip = Infinity;
     for (let i = 0; i < HORIZON; i++) {
       if (i >= c) { if (m1[i] > peak) { peak = m1[i]; kPk = i; } hi = Math.max(hi, h1[i]); }
       else dip = Math.min(dip, m1[i]);
     }
-    const Q = planner(Dx), re = Q.pace(h => Q.plan(one, c + (h ? Q.quick : Q.slow), 0, h));
+    const re = follow(planner(Dx), one, c);
     const [lo, curve, hi2] = curves(re.inp, [0.1, 0.5, 0.9]);
     return { curve, lo, hi: hi2, plan: re.times, peak, tPeak: now + kPk * MIN, peakHi: hi, dipBefore: dip };
   }
@@ -493,17 +586,18 @@ function analyze(st, now) {
   const lastEnd = empty ? 0 : Math.max(...spans.map(x => x.e));
   const due = tNext != null && tNext <= now + SOON;
   let state;
-  if (empty) state = 'ready';
-  else if (med < 0.002 && now - lastEnd > 60 * MIN) state = 'done';
+  if (empty && !pin) state = 'ready';
+  else if (!pin && med < 0.002 && now - lastEnd > 60 * MIN) state = 'done';
   else if (med > b.ceil) state = 'ease';
   else if (active && !due) state = 'sip';
   else if (p50[kPeak] > b.ceil + 0.002) state = 'ease';
+  else if (noPlan && tNext == null) state = 'track';
   else if (tNext == null) state = p50[kPeak] >= b.floor ? 'coast' : 'smaller';
   else state = due ? 'go' : 'wait';
 
   return {
-    empty, pinned: !!pin, band: b, state, t0, kNow, p50, pl10, pl50, pl90, plan: plan.times, whatIf, med, slope,
-    fed: kNow < fedIdx, feel: feelLevel(med, slope, hours, b), nightEnd: Math.min(now, Math.max(lastEnd, t0 + (kLast + 1) * MIN)),
+    empty, pin, band: b, state, t0, kNow, p10, p50, p90, pl10, pl50, pl90, plan: plan.times, whatIf, med, slope,
+    hoursAt, fed: fw[kNow] >= 0.5, feel: feelLevel(med, slope, hours, b), nightEnd: Math.min(now, Math.max(lastEnd, t0 + (kLast + 1) * MIN)),
     tNext, sip, active, zoneMin, overMin, peak, pourDur: plan.dur0 > D.dur ? plan.dur0 : null,
   };
 }
@@ -531,8 +625,8 @@ function recordFeel(st, kind, an, now) {
 function archive(st, an) {
   const se = st.session, end = an.nightEnd, kEnd = Math.min(an.kNow, Math.ceil((end - an.t0) / MIN));
   const sum = {
-    id: se.id, start: se.start, end, meal: se.meal, vibe: se.vibe,
-    drinks: se.drinks.map(d => d.type), log: se.drinks.map(d => ({ type: d.type, start: d.start })),
+    id: se.id, start: se.start, end, meal: se.meals.length > 0, meals: se.meals.map(m => m.start), vibe: se.vibe,
+    drinks: se.drinks.map(d => d.type), log: se.drinks.map(d => ({ type: d.type, start: d.start, portion: portion(d) })),
     bar: st.prefs.theme,
     curve: Array.from({ length: Math.ceil(kEnd / 5) }, (_, k) => +an.p50[k * 5].toFixed(4)),
     zoneBand: [an.band.floor, an.band.ceil],
@@ -541,7 +635,7 @@ function archive(st, an) {
   };
   st.history.push(sum);
   st.prefs.pendingCheck = sum.id;
-  st.prefs.nightAt = null;
+  resetTonight(st, null);
   st.session = null;
   return sum;
 }
@@ -555,11 +649,12 @@ function nightOpen(st, now) {
   return !!st.session || (st.prefs.nightAt != null && now - st.prefs.nightAt < 8 * HOUR);
 }
 
-function beginNight(st, now) { st.prefs.nightAt = now; }
+function resetTonight(st, nightAt) { delete st.prefs.noPlan; delete st.prefs.meals; delete st.prefs.uneaten; delete st.prefs.next; st.prefs.nightAt = nightAt; }
+function beginNight(st, now) { resetTonight(st, now); }
 
 function endNight(st, an) {
   if (st.session) return archive(st, an);
-  st.prefs.nightAt = null;
+  resetTonight(st, null);
   return null;
 }
 
@@ -574,7 +669,10 @@ function due(st, now) {
 
 function rollover(st, now) {
   const se = st.session;
-  if (!se || !se.drinks.length) return null;
+  if (!se) {
+    if (!nightOpen(st, now)) resetTonight(st, null);
+    return null;
+  }
   const touched = se.touched || Math.max(...se.drinks.map(d => d.start));
   if (now - touched < 3 * HOUR) return null;
   const an = analyze(st, now);
@@ -595,11 +693,13 @@ function hm(t) {
   h = h % 12 || 12;
   return `${h}:${String(m).padStart(2, '0')}${ap}`;
 }
+const quarter = n => { const q = Math.round(n * 4) / 4, w = Math.floor(q); return `${w || (q % 1 ? '' : '0')}${['', '¼', '½', '¾'][(q - w) * 4]}`; };
 function bac(x) { return x.toFixed(3).replace(/^0/, ''); }
 
 function notifText(an) {
   const arrow = an.slope > 0.004 ? '↗' : an.slope < -0.004 ? '↘' : '→';
-  const body = (() => { switch (an.state) {
+  const body = (() => {
+    switch (an.state) {
     case 'wait': return `Next round at ${hm(an.tNext)}`;
     case 'go': return 'Next round: pour whenever · 干杯';
     case 'sip': return an.sip.onPace
@@ -608,6 +708,7 @@ function notifText(an) {
     case 'ease': return an.tNext ? `Water till ${hm(an.tNext)}` : 'Ease off · water for a while';
     case 'coast': return 'You’re set for now';
     case 'smaller': return 'Next round: a smaller glass';
+    case 'track': return 'No round placed';
   } })();
   // Android's collapsed shade and lock screen show the body, so the next round goes there.
   return body ? { title: `${an.feel} · BAC ~${bac(an.med)} ${arrow}`, body } : null;
@@ -623,12 +724,12 @@ function notify(reg, st, now, an) {
 async function showNotif(reg, st, now, an) {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   const at = lastAt = Math.max(Date.now(), lastAt + 1);
-  an = st.profile && st.session && (an || analyze(st, now));
+  an = st.profile && (an || analyze(st, now));
   const txt = an && notifText(an);
   if (txt) {
     const actions = [];
     if (an.active) actions.push({ action: 'done', title: `Done with ${DRINKS[an.active.type].label.toLowerCase()}` });
-    actions.push({ action: 'drink', title: `+1 ${DRINKS[st.prefs.lastType].label}` });
+    actions.push({ action: 'drink', title: `+${an.pin ? quarter(an.pin.portion) : 1} ${DRINKS[st.prefs.lastType].label}` });
     await reg.showNotification(txt.title, {
       body: txt.body, tag: 'ganbei', renotify: false, silent: true,
       icon: 'icon-192.png', badge: 'badge-96.png', actions, timestamp: now, data: { at },
@@ -643,7 +744,7 @@ async function closeOlder(reg, at) {
 }
 
 root.Ganbei = {
-  MIN, SOON, DRINKS, ORDER, BARS, bars, PLAN_MIN, load, save, onSaved, analyze, tonight, pour, addDrink, insertDrink, moveDrink, removeDrink, finishActive,
-  recordFeel, archive, removeNight, nightOpen, beginNight, endNight, due, rollover, checkIn, notify, notifText, band, clampZone, hm, bac, feelLevel, personal, drinksDeep,
+  MIN, SOON, DRINKS, ORDER, BARS, bars, PLAN_MIN, load, save, onSaved, analyze, tonight, portion, grams, setPortion, mealList, meals, addMeal, moveMeal, removeMeal, setAte, FED_MIN, pour, addDrink, insertDrink, moveDrink, removeDrink, placeNext, unplace, finishActive,
+  recordFeel, archive, removeNight, nightOpen, beginNight, endNight, due, rollover, checkIn, notify, notifText, band, clampZone, hm, bac, quarter, feelLevel, personal, drinksDeep,
 };
 })(typeof self !== 'undefined' ? self : this);

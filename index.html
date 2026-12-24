@@ -36,6 +36,7 @@
 
     <div id="chartWrap" class="chartWrap">
       <canvas id="chart"></canvas>
+      <div id="mode" class="mode" role="group" aria-label="Next rounds" hidden><button data-v="1">hold</button><button data-v="0">just one</button></div>
     </div>
   </main>
 
@@ -46,17 +47,22 @@
 
 <div id="scrim" class="scrim" hidden></div>
 
-<div id="drinkSheet" class="sheet" hidden>
+<div id="drinkSheet" class="sheet tall" hidden>
   <h3 id="drinkSheetTitle"></h3>
-  <div class="row"><button data-act="remove" class="danger">Remove</button></div>
+  <label class="dial" id="when"><span>When</span><output id="whenNote"></output><input type="range" id="whenScale" min="0" step="1"></label>
+  <label class="dial" id="amount"><span>How much</span><output id="amountNote"></output><input type="range" id="amountScale" min="0.25" max="3" step="0.25"></label>
+  <div class="row">
+    <button id="removeDrink" data-act="remove" class="danger">Remove</button>
+    <button id="saveDrink">Save</button>
+  </div>
 </div>
 
 <div id="feelSheet" class="sheet" hidden>
   <h3>How’s it feel?</h3>
   <div class="feelChoices">
-    <button data-feel="meh"><b>Not yet</b><small>zone up · next round sooner</small></button>
+    <button data-feel="meh"><b>Not yet</b><small>zone up</small></button>
     <button data-feel="perfect"><b>Just right</b><small>zone centers here</small></button>
-    <button data-feel="too much"><b>Too much</b><small>zone down · next round later</small></button>
+    <button data-feel="too much"><b>Too much</b><small>zone down</small></button>
   </div>
 </div>
 
@@ -96,11 +102,11 @@
 <div id="info" class="sheet tall" hidden>
   <h3>How it works</h3>
   <div class="infoBody">
-    <div class="infoItem"><i class="sw curve"></i><div><b>Your curve</b><p>Drinks take 20–60 minutes to land and clear at a steady rate. The haze is the range for bodies like yours.</p></div></div>
+    <div class="infoItem"><i class="sw curve"></i><div><b>Your curve</b><p>Your estimated BAC from what you’ve logged. The haze covers 8 in 10 bodies like yours; you could land outside it.</p></div></div>
     <div class="infoItem"><i class="sw zone"></i><div><b>The zone</b><p>Where your nights go best. Drag its edges, or tap yourself to say how it feels.</p></div></div>
-    <div class="infoItem"><i class="sw next"></i><div><b>The plan</b><p>Rounds timed to land as the last one fades. Drag the next one anywhere; the rest follows.</p></div></div>
-    <div class="infoItem"><i class="sw record"></i><div><b>Glasses</b><p>Tap to pour. Drag one onto the graph to place it in time. Slide a logged one to move it; tap it to remove. Counted as standard drinks: a cocktail is a bit more than one, a bottle of soju 2½, sipped over an hour or until your next drink.</p></div></div>
-    <div class="infoItem"><i class="sw food"></i><div><b>Food</b><p>A meal before the night slows the first few hours of drinks and lowers their peaks by about a third. After that, they hit like an empty stomach.</p></div></div>
+    <div class="infoItem"><i class="sw next"></i><div><b>The plan</b><p>Rounds timed to land as the last one fades. Drag ahead on the graph, or drop a glass there, to place the next one; the rest follows. Above the graph, “hold” plans every round to keep you in the zone and “just one” shows only the round you place.</p></div></div>
+    <div class="infoItem"><i class="sw record"></i><div><b>Glasses</b><p>Tap one to add it, now or earlier, or to plan it ahead. Drag one onto the graph to place it in time, or swipe the row sideways to look back. Slide a logged glass to move it; tap it to change or remove it. Counted as standard drinks: a cocktail is a bit more than one, a bottle of soju 2½, sipped over an hour or until your next drink.</p></div></div>
+    <div class="infoItem"><i class="sw food"></i><div><b>Food</b><p>A meal slows and lowers what follows for about three hours, marked along the bottom of the graph. If you’ve eaten, one is assumed at your first glass: slide it to when you really ate, or tap it to remove it. Log any others with Meal.</p></div></div>
     <div class="you">
       <div class="q">Your numbers</div>
       <div class="youGrid">
@@ -109,7 +115,6 @@
         <div><b id="youZone"></b><small>drinks deep</small></div>
       </div>
     </div>
-    <p class="fine">.08 is the US driving limit. This is an estimate, never a guide to driving.</p>
     <div class="center"><a class="gh" href="https://github.com/dragland" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg><span>@dragland</span></a></div>
   </div>
 </div>
@@ -188,7 +193,6 @@
     </div>
     <div>
       <button class="primary finish">Start the night</button>
-      <p class="fine center">An estimate, never a guide to driving.</p>
     </div>
   </section>
 </div>
