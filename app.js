@@ -216,7 +216,7 @@ function hero() {
   $('stateBig').classList.toggle('word', !/\d/.test(big));
   $('stateSub').innerHTML = sub;
 }
-function tick() { if (!$('drinkSheet').hidden) showWhen(); if (an && !zoneDrag && !dragging && !place) { hero(); if (!cap && feelDue()) { if (Date.now() - capLast > CAP.every) ask(); else draw(); } } }
+function tick() { if (sheetDrink) showWhen(); if (an && !zoneDrag && !dragging && !place) { hero(); if (!cap && feelDue()) { if (Date.now() - capLast > CAP.every) ask(); else draw(); } } }
 
 function speak(c, xr, yr, W, plotT, col) {
   const text = cap.text, el = Date.now() - cap.t, n = Math.min(text.length, Math.floor(el / CAP.type)), typing = n < text.length;
