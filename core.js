@@ -21,7 +21,7 @@ const KM = 0.01;           // Michaelis-Menten constant, g/dL
 const HORIZON = 6 * 60;    // minutes simulated past now
 const PLAN_MIN = 3 * 60;   // minutes ahead the plan schedules rounds
 const SOON = 20000;        // ms
-const FED_MIN = 3 * 60;    // minutes after a meal that it slows absorption
+const FED_MIN = 3 * 60;    // minutes after a meal that its effect is half gone
 
 const DB = {
   open() {
@@ -61,8 +61,8 @@ async function load() {
   // Another version may have stored a drink kind this one doesn't know.
   if (!DRINKS[st.prefs.lastType]) st.prefs.lastType = 'beer';
   if (st.session) { st.session.drinks = st.session.drinks.filter(d => DRINKS[d.type]); if (!st.session.drinks.length) st.session = null; }
-  // Nights saved before meals were logged ate once, when they began.
-  if (st.session && !st.session.meals) { const se = st.session; se.meals = se.meal ? [{ id: se.start, at: se.start }] : []; delete se.meal; }
+  // A session with `meal` but no `meals` comes from an older version: it ate once, at its start.
+  if (st.session && !st.session.meals) { const se = st.session; se.meals = se.meal ? [guess(se.start)] : []; delete se.meal; }
   return st;
 }
 let chan;
@@ -123,12 +123,12 @@ function rates(pt, w) {
   return { ea: b.ea + w * (a.ea - b.ea), vmax: b.vmax + w * (a.vmax - b.vmax), F: b.F + w * (a.F - b.F) };
 }
 
-// How fed each minute from t0 is: fully from a meal until 30 min before it wears off, then easing out over an hour.
+// How fed each minute from t0 is: 1 from a meal until 2½ h after, easing to 0 at 3½ h.
 function fedWeights(meals, t0, n) {
   const fw = new Float32Array(n);
   for (const at of meals) {
     const m = (at - t0) / MIN, end = m + FED_MIN + 30;
-    for (let i = Math.max(0, Math.ceil(m)); i < Math.min(n, end); i++) fw[i] = Math.max(fw[i], Math.min(1, (end - i) / 60));
+    for (let i = Math.max(0, Math.floor(m)); i < Math.min(n, end); i++) fw[i] = Math.max(fw[i], Math.min(1, (end - i) / 60));
   }
   return fw;
 }
@@ -151,9 +151,8 @@ function run(pt, inArr, from, to, S, C, rec, fw, off = 0) {
 const sipped = d => DRINKS[d.type].dur > 1;
 const sipEnd = d => d.start + (d.dur || DRINKS[d.type].dur) * MIN;
 
-// Missing portions in existing installations represent a whole glass.
-const validPortion = n => Number.isFinite(n) && n >= 0.01 && n <= 5 && Math.round(n * 100) / 100 === n;
-const portion = d => validPortion(d.portion) ? d.portion : 1;
+// A drink without `portion` is one whole glass.
+const portion = d => d.portion || 1;
 const grams = d => DRINKS[d.type].g * portion(d);
 // "Beer", "½ Beer", "1.3× Beer".
 const QUARTERS = { 0.25: '¼', 0.5: '½', 0.75: '¾', 1.5: '1½' };
@@ -161,7 +160,7 @@ const serving = d => { const n = portion(d); return n === 1 ? DRINKS[d.type].lab
 
 function setPortion(st, id, value) {
   const d = st.session?.drinks.find(x => x.id === id);
-  if (!d || !validPortion(value)) return;
+  if (!d) return;
   if (value === 1) delete d.portion;
   else d.portion = value;
 }
@@ -260,16 +259,21 @@ function activeDrink(se, now) {
 
 function startNight(st, start, now) {
   const z = st.prefs.zone;
-  const meals = st.prefs.meals || [];
-  if (st.prefs.meal && !meals.some(m => m.at <= start)) meals.push({ id: start, at: start });
-  delete st.prefs.meals;
+  const meals = nightOpen(st, now) ? mealList(st) : [];
+  if (st.prefs.meal && !meals.length) meals.push(guess(start));
+  delete st.prefs.meals; delete st.prefs.uneaten;
   st.session = { id: now, seed: now % 2147483647, start, touched: now, meals, vibe: st.prefs.vibe,
     zone: z ? { floor: z.floor, ceil: z.ceil } : null, drinks: [], feels: [] };
 }
 
 function tidy(st, now) {
   const se = st.session;
-  if (!se.drinks.length) { st.session = null; return; }
+  if (!se.drinks.length) {
+    st.session = null;
+    st.prefs.meals = se.meals.filter(m => !m.guess);
+    if (st.prefs.meals.length) st.prefs.nightAt = now;
+    return;
+  }
   se.drinks.sort((a, b) => a.start - b.start);
   se.drinks.forEach((x, i) => {
     const nx = se.drinks[i + 1];
@@ -308,6 +312,8 @@ function moveDrink(st, id, t, now) {
   if (!d) return null; // gone already, from another tab
   reopenBehind(se, d);
   if (d.end != null) { d.end += t - d.start; if (d.end > now) d.end = null; }
+  const meal = se.meals.find(m => m.guess && m.start === d.start);
+  if (meal) meal.start = Math.min(t, ...se.drinks.filter(x => x !== d && x.start >= d.start).map(x => x.start));
   d.start = t;
   tidy(st, now);
   return d;
@@ -336,47 +342,47 @@ function pour(st, type, now) {
 
 function tonight(st) {
   const se = st.session;
-  return { meal: se ? se.meals.length > 0 : st.prefs.meal || !!st.prefs.meals?.length, vibe: se ? se.vibe : st.prefs.vibe, zone: se ? se.zone : st.prefs.zone };
+  return { meal: mealList(st).length > 0 || (!se && st.prefs.meal), vibe: se ? se.vibe : st.prefs.vibe, zone: se ? se.zone : st.prefs.zone };
 }
 
-// Before the first drink, meals wait in prefs, and Ate stands for one eaten as the first drink is poured.
-const mealList = st => st.session ? st.session.meals : (st.prefs.meals || (st.prefs.meals = []));
+// Before the first drink, meals wait in prefs. With none logged, Ate guesses one at the first glass, which moves with that glass.
+const guess = start => ({ id: start, type: 'meal', start, guess: true });
+const mealList = st => (st.session || st.prefs).meals ||= [];
 function mealTimes(st, now) {
-  const se = st.session;
-  if (se) return se.meals.map(m => m.at);
-  const ms = (st.prefs.meals || []).map(m => m.at);
-  return st.prefs.meal && !ms.some(t => t <= now) ? [...ms, now] : ms;
+  const ts = mealList(st).map(m => m.start);
+  return !st.session && st.prefs.meal && !ts.length ? [now] : ts;
 }
 
 function addMeal(st, t, now) {
-  const m = { id: now + Math.random(), at: t };
+  const m = { id: now + Math.random(), type: 'meal', start: t };
   mealList(st).push(m);
-  if (st.session) st.session.touched = now;
+  if (st.session) st.session.touched = now; else st.prefs.nightAt = now;
   return m;
 }
 
 function moveMeal(st, id, t, now) {
   const m = mealList(st).find(x => x.id === id);
   if (!m) return null;
-  m.at = t;
+  m.start = t;
+  delete m.guess;
   if (st.session) st.session.touched = now;
   return m;
 }
 
 function removeMeal(st, id, now) {
-  const list = mealList(st), m = list.find(x => x.id === id);
-  if (!m) return null;
-  list.splice(list.indexOf(m), 1);
+  const list = mealList(st), i = list.findIndex(x => x.id === id);
+  if (i < 0) return null;
   if (st.session) st.session.touched = now;
-  return m;
+  return list.splice(i, 1)[0];
 }
 
-// The Ate / No food answer: No food drops every meal; Ate adds one where the night began if none is logged.
+// The Ate / No food answer. No food sets the logged meals aside; Ate brings them back, or guesses one.
 function setAte(st, ate, now) {
   st.prefs.meal = ate;
-  const se = st.session;
-  if (!ate) { if (se) se.meals = []; delete st.prefs.meals; }
-  else if (se && !se.meals.length) addMeal(st, se.start, now);
+  const se = st.session, home = se || st.prefs, list = mealList(st);
+  if (se) se.touched = now;
+  if (!ate && list.length) { home.uneaten = list; home.meals = []; }
+  if (ate && !list.length) home.meals = home.uneaten || (se ? [guess(se.start)] : []);
 }
 
 // Minutes between rounds so one drink of D raises BAC by at most .10 an hour (.08 with some flush, .065 with a lot).
@@ -415,7 +421,7 @@ function analyze(st, now) {
   const med = p50[kNow - 1];
   const slope = (p50[kNow - 1] - p50[Math.max(0, kNow - 11)]) / (Math.min(10, kNow - 1) || 1) * 60;
   // Hours into the current run of drinking at minute i: since the curve last rose from zero.
-  const hoursAt = i => { let k = Math.min(i, n - 1); while (k > 0 && p50[k - 1] >= 0.002) k--; return (i - k) / 60; };
+  const hoursAt = i => { let k = i; while (k > 0 && p50[k - 1] >= 0.002) k--; return (i - k) / 60; };
   const hours = hoursAt(kNow);
 
   const fut = arr.slice(kNow); // grams per minute from now on
@@ -583,7 +589,7 @@ function analyze(st, now) {
 
   return {
     empty, pinned: !!pin, band: b, state, t0, kNow, p10, p50, p90, pl10, pl50, pl90, plan: plan.times, whatIf, med, slope,
-    hoursAt, fed: fw[kNow] >= 0.5, fedUntil: settle > 0 ? now + settle * MIN : null, feel: feelLevel(med, slope, hours, b), nightEnd: Math.min(now, Math.max(lastEnd, t0 + (kLast + 1) * MIN)),
+    hoursAt, fed: fw[kNow] >= 0.5, feel: feelLevel(med, slope, hours, b), nightEnd: Math.min(now, Math.max(lastEnd, t0 + (kLast + 1) * MIN)),
     tNext, sip, active, zoneMin, overMin, peak, pourDur: plan.dur0 > D.dur ? plan.dur0 : null,
   };
 }
@@ -611,7 +617,7 @@ function recordFeel(st, kind, an, now) {
 function archive(st, an) {
   const se = st.session, end = an.nightEnd, kEnd = Math.min(an.kNow, Math.ceil((end - an.t0) / MIN));
   const sum = {
-    id: se.id, start: se.start, end, meal: se.meals.length > 0, meals: se.meals.map(m => m.at), vibe: se.vibe,
+    id: se.id, start: se.start, end, meal: se.meals.length > 0, meals: se.meals.map(m => m.start), vibe: se.vibe,
     drinks: se.drinks.map(d => d.type), log: se.drinks.map(d => ({ type: d.type, start: d.start, portion: portion(d) })),
     bar: st.prefs.theme,
     curve: Array.from({ length: Math.ceil(kEnd / 5) }, (_, k) => +an.p50[k * 5].toFixed(4)),
@@ -621,8 +627,7 @@ function archive(st, an) {
   };
   st.history.push(sum);
   st.prefs.pendingCheck = sum.id;
-  delete st.prefs.noPlan;
-  st.prefs.nightAt = null;
+  resetTonight(st, null);
   st.session = null;
   return sum;
 }
@@ -636,13 +641,12 @@ function nightOpen(st, now) {
   return !!st.session || (st.prefs.nightAt != null && now - st.prefs.nightAt < 8 * HOUR);
 }
 
-function beginNight(st, now) { delete st.prefs.noPlan; delete st.prefs.meals; st.prefs.nightAt = now; }
+function resetTonight(st, nightAt) { delete st.prefs.noPlan; delete st.prefs.meals; delete st.prefs.uneaten; st.prefs.nightAt = nightAt; }
+function beginNight(st, now) { resetTonight(st, now); }
 
 function endNight(st, an) {
   if (st.session) return archive(st, an);
-  delete st.prefs.noPlan;
-  delete st.prefs.meals;
-  st.prefs.nightAt = null;
+  resetTonight(st, null);
   return null;
 }
 
@@ -692,7 +696,7 @@ function notifText(an) {
     case 'ease': return an.tNext ? `Water till ${hm(an.tNext)}` : 'Ease off · water for a while';
     case 'coast': return 'You’re set for now';
     case 'smaller': return 'Next round: a smaller glass';
-    case 'track': return 'Logging only · no rounds planned';
+    case 'track': return 'No round placed';
   } })();
   // Android's collapsed shade and lock screen show the body, so the next round goes there.
   return body ? { title: `${an.feel} · BAC ~${bac(an.med)} ${arrow}`, body } : null;
@@ -728,7 +732,7 @@ async function closeOlder(reg, at) {
 }
 
 root.Ganbei = {
-  MIN, SOON, DRINKS, ORDER, BARS, bars, PLAN_MIN, load, save, onSaved, analyze, tonight, validPortion, portion, grams, serving, setPortion, addMeal, moveMeal, removeMeal, setAte, FED_MIN, pour, addDrink, insertDrink, moveDrink, removeDrink, finishActive,
+  MIN, SOON, DRINKS, ORDER, BARS, bars, PLAN_MIN, load, save, onSaved, analyze, tonight, portion, grams, serving, setPortion, mealList, addMeal, moveMeal, removeMeal, setAte, FED_MIN, pour, addDrink, insertDrink, moveDrink, removeDrink, finishActive,
   recordFeel, archive, removeNight, nightOpen, beginNight, endNight, due, rollover, checkIn, notify, notifText, band, clampZone, hm, bac, feelLevel, personal, drinksDeep,
 };
 })(typeof self !== 'undefined' ? self : this);

@@ -46,10 +46,10 @@
 
 <div id="scrim" class="scrim" hidden></div>
 
-<div id="drinkSheet" class="sheet" hidden>
+<div id="drinkSheet" class="sheet tall" hidden>
   <div class="drinkHeading">
     <h3 id="drinkSheetTitle"></h3>
-    <button id="earlier" aria-controls="timePresets" aria-expanded="false">Earlier</button>
+    <button id="earlier">Earlier</button>
   </div>
   <div class="seg" id="timePresets" aria-label="Time ago" hidden>
     <button data-ago="0">Now</button><button data-ago="30">30m</button>
@@ -63,9 +63,7 @@
       <button data-portion="0.75">¾</button><button data-portion="1">1</button>
       <button data-portion="1.5">1½</button><button data-portion="2">2</button>
     </div>
-    <div class="planRow">
-      <input type="range" id="portionScale" aria-label="Glasses" min="0.1" max="3" step="0.05">
-    </div>
+    <input type="range" id="portionScale" aria-label="Glasses" min="0.25" max="3" step="0.05">
     <p class="fine" id="portionNote"></p>
   </div>
   <div class="row">
@@ -121,11 +119,11 @@
 <div id="info" class="sheet tall" hidden>
   <h3>How it works</h3>
   <div class="infoBody">
-    <div class="infoItem"><i class="sw curve"></i><div><b>Your curve</b><p>The curve estimates BAC from your entries and profile. The haze shows the middle 80% of simulated forecasts. Actual BAC can fall outside it.</p></div></div>
+    <div class="infoItem"><i class="sw curve"></i><div><b>Your curve</b><p>Your estimated BAC from what you’ve logged. The haze covers 8 in 10 bodies like yours; you could land outside it.</p></div></div>
     <div class="infoItem"><i class="sw zone"></i><div><b>The zone</b><p>Where your nights go best. Drag its edges, or tap yourself to say how it feels.</p></div></div>
-    <div class="infoItem"><i class="sw next"></i><div><b>The plan</b><p>Rounds timed to land as the last one fades. Drag the next one anywhere, or drop another glass in the future; the rest follows. Pick One at a time in the menu and only the one you place shows.</p></div></div>
-    <div class="infoItem"><i class="sw record"></i><div><b>Glasses</b><p>Tap a glass, then how much. Drag one onto the graph to place it in time; swipe across them to look back. Tap a logged glass to change or remove it. Counted as standard drinks: a cocktail is a bit more than one, a bottle of soju 2½, sipped over an hour or until your next drink.</p></div></div>
-    <div class="infoItem"><i class="sw food"></i><div><b>Food</b><p>A meal slows and lowers what follows for about three hours, shown as a line under the time axis. Ate puts one where the night starts; tap Meal, or drag it onto the graph, for any other.</p></div></div>
+    <div class="infoItem"><i class="sw next"></i><div><b>The plan</b><p>Rounds timed to land as the last one fades. Drag the next one anywhere, or drop another glass in the future; the rest follows. Pick One at a time in the menu to see only the round you place.</p></div></div>
+    <div class="infoItem"><i class="sw record"></i><div><b>Glasses</b><p>Tap one to pour. Drag one onto the graph to place it in time, or swipe the row sideways to look back. Slide a logged glass to move it; tap it to change or remove it. Counted as standard drinks: a cocktail is a bit more than one, a bottle of soju 2½, sipped over an hour or until your next drink.</p></div></div>
+    <div class="infoItem"><i class="sw food"></i><div><b>Food</b><p>A meal slows and lowers what follows for about three hours, marked along the bottom of the graph. Ate puts one at your first glass until you log your own with Meal.</p></div></div>
     <div class="you">
       <div class="q">Your numbers</div>
       <div class="youGrid">
@@ -212,7 +210,6 @@
     </div>
     <div>
       <button class="primary finish">Start the night</button>
-      <p class="fine center">An estimate, never a guide to driving.</p>
     </div>
   </section>
 </div>

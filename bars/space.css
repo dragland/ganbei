@@ -62,6 +62,7 @@
 :root[data-theme=space] body[data-state=go] .stateBig.word { font-size: 44px; letter-spacing: .2em; padding-left: .2em; line-height: 1.08; }
 :root[data-theme=space] .seg button.on { position: relative; }
 :root[data-theme=space] .seg button.on::before { content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #ff4b2b; margin-right: 7px; vertical-align: middle; }
+:root[data-theme=space] #timePresets button.on::before { position: absolute; top: 6px; left: calc(50% - 2.5px); margin: 0; }
 :root[data-theme=space] .sheet h3 { font-size: 12.5px; letter-spacing: .2em; text-transform: uppercase; }
 :root[data-theme=space] .primary { text-transform: uppercase; }
 :root[data-theme=space] .step h2 { font-size: 17px; text-transform: uppercase; letter-spacing: .14em; line-height: 1.5; }
