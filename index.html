@@ -36,6 +36,7 @@
 
     <div id="chartWrap" class="chartWrap">
       <canvas id="chart"></canvas>
+      <div id="mode" class="seg" data-name="plan" aria-label="Next rounds" hidden><button data-v="1">Hold</button><button data-v="0">Just one</button></div>
     </div>
   </main>
 
@@ -47,25 +48,9 @@
 <div id="scrim" class="scrim" hidden></div>
 
 <div id="drinkSheet" class="sheet tall" hidden>
-  <div class="drinkHeading">
-    <h3 id="drinkSheetTitle"></h3>
-    <button id="earlier">Earlier</button>
-  </div>
-  <div class="seg" id="timePresets" aria-label="Time ago" hidden>
-    <button data-ago="0">Now</button><button data-ago="30">30m</button>
-    <button data-ago="60">1h</button><button data-ago="120">2h</button>
-    <button data-ago="240">4h</button><button data-ago="480">8h</button>
-    <button data-ago="720">12h</button>
-  </div>
-  <div id="portionControls">
-    <div class="seg" aria-label="Portion of a glass">
-      <button data-portion="0.25">¼</button><button data-portion="0.5">½</button>
-      <button data-portion="0.75">¾</button><button data-portion="1">1</button>
-      <button data-portion="1.5">1½</button><button data-portion="2">2</button>
-    </div>
-    <input type="range" id="portionScale" aria-label="Glasses" min="0.25" max="3" step="0.05">
-    <p class="fine" id="portionNote"></p>
-  </div>
+  <h3 id="drinkSheetTitle"></h3>
+  <label class="dial"><span>When</span><output id="whenNote"></output><input type="range" id="whenScale" min="0" step="1"></label>
+  <label class="dial" id="amount"><span>How much</span><output id="amountNote"></output><input type="range" id="amountScale" min="0.25" max="3" step="0.25"></label>
   <div class="row">
     <button id="removeDrink" data-act="remove" class="danger">Remove</button>
     <button id="saveDrink">Save</button>
@@ -90,8 +75,6 @@
   <div class="q">Tonight</div>
   <div class="seg" data-name="meal"><button data-v="1">Ate</button><button data-v="0">No food</button></div>
   <div class="seg" data-name="vibe"><button data-v="chill"></button><button data-v="buzzed"></button><button data-v="send"></button><button data-v="mine" class="mine"></button></div>
-  <div class="q">Next rounds</div>
-  <div class="seg" data-name="plan"><button data-v="1">Stay in zone</button><button data-v="0">One at a time</button></div>
   <button id="endNight" class="rowBtn danger"></button>
 
   <div class="q">Tolerance</div>
@@ -121,7 +104,7 @@
   <div class="infoBody">
     <div class="infoItem"><i class="sw curve"></i><div><b>Your curve</b><p>Your estimated BAC from what you’ve logged. The haze covers 8 in 10 bodies like yours; you could land outside it.</p></div></div>
     <div class="infoItem"><i class="sw zone"></i><div><b>The zone</b><p>Where your nights go best. Drag its edges, or tap yourself to say how it feels.</p></div></div>
-    <div class="infoItem"><i class="sw next"></i><div><b>The plan</b><p>Rounds timed to land as the last one fades. Drag the next one anywhere, or drop another glass in the future; the rest follows. Pick One at a time in the menu to see only the round you place.</p></div></div>
+    <div class="infoItem"><i class="sw next"></i><div><b>The plan</b><p>Rounds timed to land as the last one fades. Drag the next one anywhere, or drop another glass in the future; the rest follows. Hold plans every round to keep you in the zone; Just one shows only the round you place.</p></div></div>
     <div class="infoItem"><i class="sw record"></i><div><b>Glasses</b><p>Tap one to pour. Drag one onto the graph to place it in time, or swipe the row sideways to look back. Slide a logged glass to move it; tap it to change or remove it. Counted as standard drinks: a cocktail is a bit more than one, a bottle of soju 2½, sipped over an hour or until your next drink.</p></div></div>
     <div class="infoItem"><i class="sw food"></i><div><b>Food</b><p>A meal slows and lowers what follows for about three hours, marked along the bottom of the graph. Ate puts one at your first glass until you log your own with Meal.</p></div></div>
     <div class="you">

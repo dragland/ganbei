@@ -154,9 +154,6 @@ const sipEnd = d => d.start + (d.dur || DRINKS[d.type].dur) * MIN;
 // A drink without `portion` is one whole glass.
 const portion = d => d.portion || 1;
 const grams = d => DRINKS[d.type].g * portion(d);
-// "Beer", "½ Beer", "1.3× Beer".
-const QUARTERS = { 0.25: '¼', 0.5: '½', 0.75: '¾', 1.5: '1½' };
-const serving = d => { const n = portion(d); return n === 1 ? DRINKS[d.type].label : `${QUARTERS[n] || n + '×'} ${DRINKS[d.type].label}`; };
 
 function setPortion(st, id, value) {
   const d = st.session?.drinks.find(x => x.id === id);
@@ -348,9 +345,10 @@ function tonight(st) {
 // Before the first drink, meals wait in prefs. With none logged, Ate guesses one at the first glass, which moves with that glass.
 const guess = start => ({ id: start, type: 'meal', start, guess: true });
 const mealList = st => (st.session || st.prefs).meals ||= [];
-function mealTimes(st, now) {
-  const ts = mealList(st).map(m => m.start);
-  return !st.session && st.prefs.meal && !ts.length ? [now] : ts;
+// What the model and the chart use. Before the first drink the guess sits at now and isn't stored, so it has no id.
+function meals(st, now) {
+  const list = mealList(st);
+  return !st.session && st.prefs.meal && !list.length ? [{ type: 'meal', start: now, guess: true }] : list;
 }
 
 function addMeal(st, t, now) {
@@ -404,7 +402,7 @@ function analyze(st, now) {
   const t0 = Math.floor((empty ? now : Math.min(...spans.map(x => x.s))) / MIN) * MIN - 10 * MIN;
   const kNow = Math.max(1, Math.floor((now - t0) / MIN));
   const n = kNow + HORIZON;
-  const fw = fedWeights(mealTimes(st, now), t0, n);
+  const fw = fedWeights(meals(st, now).map(m => m.start), t0, n);
   let settle = n; while (settle > kNow && !fw[settle - 1]) settle--;
   settle -= kNow; // minutes from now until no meal is slowing absorption
   const arr = new Float64Array(n);
@@ -732,7 +730,7 @@ async function closeOlder(reg, at) {
 }
 
 root.Ganbei = {
-  MIN, SOON, DRINKS, ORDER, BARS, bars, PLAN_MIN, load, save, onSaved, analyze, tonight, portion, grams, serving, setPortion, mealList, addMeal, moveMeal, removeMeal, setAte, FED_MIN, pour, addDrink, insertDrink, moveDrink, removeDrink, finishActive,
+  MIN, SOON, DRINKS, ORDER, BARS, bars, PLAN_MIN, load, save, onSaved, analyze, tonight, portion, grams, setPortion, mealList, meals, addMeal, moveMeal, removeMeal, setAte, FED_MIN, pour, addDrink, insertDrink, moveDrink, removeDrink, finishActive,
   recordFeel, archive, removeNight, nightOpen, beginNight, endNight, due, rollover, checkIn, notify, notifText, band, clampZone, hm, bac, feelLevel, personal, drinksDeep,
 };
 })(typeof self !== 'undefined' ? self : this);

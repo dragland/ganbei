@@ -282,7 +282,7 @@ function draw() {
   const lastPlan = an.plan.length ? an.plan[an.plan.length - 1] : now;
   let x1 = Math.min(now + 4.5 * 60 * MIN, Math.max(now + 3 * 60 * MIN, lastPlan + 45 * MIN));
   const drunk = st.session ? st.session.drinks : [];
-  const logged = [...drunk, ...G.mealList(st)]; // drinks first, so a glass keeps its place when a meal shares its time
+  const logged = [...drunk, ...G.meals(st, now)]; // drinks first, so a glass keeps its place when a meal shares its time
   const tS = logged.length ? Math.min(...logged.map(d => d.start)) - 15 * MIN : x0;
   if (x0 - tS <= 20 * MIN) x0 = Math.min(x0, tS);
   const back = Math.max(0, x0 - tS);
@@ -325,7 +325,8 @@ function draw() {
   {
     const had = std(drunk);
     const perDrinkMin = Math.round(60 / G.personal(st.profile, an.fed).clearPerHour / 5) * 5;
-    const hold = `hold: a drink every ~${perDrinkMin >= 60 ? `${Math.floor(perDrinkMin / 60)}h${perDrinkMin % 60 ? ' ' + pad(perDrinkMin % 60) + 'm' : ''}` : perDrinkMin + ' min'}`;
+    const hold = `one every ~${perDrinkMin >= 60 ? `${Math.floor(perDrinkMin / 60)}h${perDrinkMin % 60 ? ' ' + pad(perDrinkMin % 60) + 'm' : ''}` : perDrinkMin + ' min'}`;
+    $('mode').hidden = !had || view > 0; $('mode').style.top = `${plotT - 10}px`;
     c.textAlign = 'left';
     let x = 10;
     if (view > 0 && !place) {
@@ -338,9 +339,9 @@ function draw() {
       c.fillStyle = col.ink; c.font = col.voice('600 16px', '600 12px');
       const s1 = `${quarter(had)} so far`; c.fillText(s1, x, plotT + 7); x += c.measureText(s1).width + 10;
     }
-    if (!view && ['wait', 'go', 'sip', 'coast', 'smaller'].includes(an.state)) {
+    if (!view && !st.prefs.noPlan && ['wait', 'go', 'sip', 'coast', 'smaller'].includes(an.state)) {
       c.fillStyle = alpha(col.muted, 0.9); c.font = col.voice('500 14px', '500 11px');
-      c.fillText(hold, x, plotT + 7);
+      if (x + c.measureText(hold).width < $('mode').offsetLeft) c.fillText(hold, x, plotT + 7);
     }
   }
   const tA = k => an.t0 + (an.kNow + k + 1) * MIN;
@@ -408,7 +409,7 @@ function draw() {
   c.beginPath(); c.moveTo(0, plotB + .5); c.lineTo(W, plotB + .5); c.stroke();
   const marks = [];
   c.strokeStyle = alpha(col.muted, 0.4); c.lineWidth = 3; c.lineCap = 'round';
-  G.mealList(st).forEach(m => {
+  G.meals(st, now).forEach(m => {
     const a = Math.max(x0, m.start), z = Math.min(x1, m.start + G.FED_MIN * MIN);
     if (a < z) { c.beginPath(); c.moveTo(X(a), plotB - 2); c.lineTo(X(z), plotB - 2); c.stroke(); }
   });
@@ -725,38 +726,33 @@ function openSheet(id) {
 function closeSheets() { $('scrim').hidden = true; SHEETS.forEach(i => $(i).hidden = true); $('drawer').classList.remove('open'); confirmEnd = false; showAll = false; armed = null; }
 
 function buildStrip() {
-  $('drinkStrip').innerHTML = [...ORDER.map(k => [k, DRINKS[k].label]), ['meal', 'Meal']].map(([k, label]) =>
+  $('drinkStrip').innerHTML = [['meal', 'Meal'], ...ORDER.map(k => [k, DRINKS[k].label])].map(([k, label]) =>
     `<button data-type="${k}" aria-label="${label}">${svg(GLYPH[k])}<span>${label}</span></button>`).join('');
 }
 
 let sheetDrink = null;
-function showDrinkTime(start, minutes) {
-  sheetDrink.start = start;
-  $$('#timePresets button').forEach(b => b.classList.toggle('on', +b.dataset.ago === minutes));
-  $('drinkSheetTitle').textContent = `${DRINKS[sheetDrink.type]?.label || 'Meal'} · ${start ? G.hm(start) : 'now'}`;
+// Minutes back the When slider stops at, now at its right end like the chart.
+const AGO = [720, 660, 600, 540, 480, 420, 360, 300, 240, 210, 180, 150, 120, 90, 75, 60, 45, 30, 20, 15, 10, 5, 0];
+const dial = (id, text) => { $(id + 'Note').textContent = text; $(id + 'Scale').setAttribute('aria-valuetext', text); };
+function showWhen() { const t = sheetDrink.start; dial('when', Date.now() - t >= MIN / 2 && t ? `${ago(t)} · ${G.hm(t)}` : 'now'); }
+function showAmount() {
+  const size = $('amountScale').valueAsNumber, n = quarter(size * DRINKS[sheetDrink.type].g / 14);
+  dial('amount', `×${quarter(size)} · ${n} standard ${drinks(n)}`);
 }
 
-function showWhen(open) { $('timePresets').hidden = !open; $('earlier').hidden = open; }
-
-// The draft is a copy: the saved glass or meal changes only on Save, Remove or a portion tap.
+// The draft is a copy: the saved glass or meal changes only on Save or Remove.
 function openDrinkSheet(d) {
-  const meal = d.type === 'meal';
+  const meal = d.type === 'meal', back = d.start ? (Date.now() - d.start) / MIN : 0;
   sheetDrink = { ...d };
-  showWhen(meal);
-  $('earlier').textContent = d.start ? 'Change time' : 'Earlier';
-  showDrinkTime(d.start, d.start ? null : 0);
+  $('drinkSheetTitle').textContent = meal ? 'Meal' : DRINKS[d.type].label;
+  // The slider shows the nearest stop; the exact time stays until it moves.
+  $('whenScale').value = AGO.reduce((best, m, i) => Math.abs(m - back) < Math.abs(AGO[best] - back) ? i : best, 0);
+  showWhen();
+  $('amount').hidden = meal;
+  if (!meal) { $('amountScale').value = G.portion(d); showAmount(); }
   $('removeDrink').hidden = !d.id;
-  $('portionControls').hidden = meal;
-  $('saveDrink').textContent = d.id ? 'Save changes' : meal ? 'Add meal' : 'Add drink';
-  if (!meal) { $('portionScale').value = G.portion(d); syncPortion(); }
+  $('saveDrink').textContent = d.id ? 'Save' : 'Add';
   openSheet('drinkSheet');
-}
-
-const sheetPortion = () => Math.round($('portionScale').valueAsNumber * 100) / 100;
-function syncPortion() {
-  const { type } = sheetDrink, size = sheetPortion(), n = quarter(size * DRINKS[type].g / 14);
-  $$('#drinkSheet [data-portion]').forEach(b => b.classList.toggle('on', +b.dataset.portion === size));
-  $('portionNote').textContent = `${G.serving({ type, portion: size })} · ${n} standard ${drinks(n)}`;
 }
 
 function setTheme(t, save = true) {
@@ -903,30 +899,20 @@ function wire() {
     Notification.requestPermission().then(() => { lastNotif = ''; refresh(); fillDrawer(); });
   };
 
-  $('portionScale').oninput = syncPortion;
-
+  $('whenScale').max = AGO.length - 1;
+  $('whenScale').oninput = e => { const m = AGO[e.target.value]; sheetDrink.start = m ? Date.now() - m * MIN : null; showWhen(); buzz(3); };
+  $('amountScale').oninput = () => { showAmount(); buzz(3); };
   $('drinkSheet').addEventListener('click', async e => {
     if (!sheetDrink) return;
     const { id, type, start } = sheetDrink, now = Date.now();
-    if (e.target.id === 'earlier') { showWhen(true); return; }
-    if (e.target.dataset.ago != null) {
-      const minutes = +e.target.dataset.ago;
-      showDrinkTime(minutes ? now - minutes * MIN : null, minutes);
-      return;
-    }
-    if (e.target.dataset.portion) {
-      $('portionScale').value = e.target.dataset.portion;
-      syncPortion();
-      if (!$('timePresets').hidden) return; // still choosing a time
-    }
     if (e.target.dataset.act === 'remove') {
       const gone = (type === 'meal' ? G.removeMeal : G.removeDrink)(st, id, now);
       sheetDrink = null; closeSheets(); await persist(); refresh();
       if (gone && gone.type === 'soju') ask('glasses of soju? 3 = 1 shot', () => true);
       return;
     }
-    if (e.target.id !== 'saveDrink' && !e.target.dataset.portion) return;
-    const size = sheetPortion();
+    if (e.target.id !== 'saveDrink') return;
+    const size = $('amountScale').valueAsNumber;
     const old = [...G.mealList(st), ...(st.session?.drinks || [])].find(x => x.id === id)?.start;
     sheetDrink = null;
     if (type === 'meal') put(st, type, id, start || now, now);

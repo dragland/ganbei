@@ -29,7 +29,7 @@ header { display: flex; align-items: center; gap: 10px; padding: 12px 0 0; flex:
 .tonightChip { position: relative; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--chip-line, var(--line)); color: var(--ink); opacity: .82;
   font-family: 'Inter', system-ui, sans-serif; font-size: 11px; font-weight: 500; letter-spacing: .04em; white-space: nowrap; }
 /* Invisible boxes stretch small controls to a 44px touch target. */
-.tonightChip::after, .ghostbtn.info::after, .glassBtn::after, #earlier::after { content: ''; position: absolute; inset: -8px; }
+.tonightChip::after, .ghostbtn.info::after, .glassBtn::after { content: ''; position: absolute; inset: -8px; }
 
 main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .status { text-align: center; padding: 18px 0 2px; flex: none; }
@@ -210,16 +210,18 @@ body[data-state=placing] .stateBig { color: var(--ink); text-shadow: none; }
   .step .gh { display: none; }
 }
 
-#portionScale { display: block; width: calc(100% - 4px); height: 44px; margin: 12px 2px 2px; border: 0; background: none; appearance: none; }
-#portionScale::-webkit-slider-runnable-track { height: 2px; background: var(--muted); border-radius: 1px; }
-#portionScale::-moz-range-track { height: 2px; background: var(--muted); border-radius: 1px; }
-#portionScale::-webkit-slider-thumb { appearance: none; width: 22px; height: 22px; margin-top: -10px; border-radius: 50%; background: var(--sel-bg); border: 1.5px solid var(--muted); }
-#portionScale::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--sel-bg); border: 1.5px solid var(--muted); }
-#drinkSheet .fine { font-size: 13px; }
+#drinkSheet h3 { margin-bottom: 6px; }
+.dial { display: grid; grid-template-columns: auto 1fr; align-items: baseline; margin-top: 12px; font-size: 14px; color: var(--muted); }
+.dial[hidden] { display: none; }
+.dial output { text-align: right; color: var(--ink); }
+.dial input { grid-column: 1 / -1; width: 100%; height: 44px; margin: 0; background: none; appearance: none; }
+.dial input::-webkit-slider-runnable-track { height: 2px; background: var(--muted); border-radius: 1px; }
+.dial input::-moz-range-track { height: 2px; background: var(--muted); border-radius: 1px; }
+.dial input::-webkit-slider-thumb { appearance: none; width: 26px; height: 26px; margin-top: -12px; border-radius: 50%; background: var(--sel-bg); border: 1.5px solid var(--muted); }
+.dial input::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: var(--sel-bg); border: 1.5px solid var(--muted); }
 #saveDrink { background: var(--sel-bg); color: var(--sel-ink); }
 
-.drinkHeading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.drinkHeading h3 { margin: 0; }
-.drinkHeading:has(#earlier[hidden]) h3 { margin-inline: auto; }
-#earlier { position: relative; flex: none; color: var(--ink); padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; font-family: var(--control-font, var(--body-font)); font-size: 13px; }
-#timePresets { margin-top: 10px; }
+#mode { position: absolute; right: 0; overflow: visible; background: var(--card-solid, var(--bg-solid)); }
+#mode[hidden] { display: none; }
+#mode button { position: relative; min-height: 0; padding: 5px 9px; font-size: 12px; line-height: 16px; white-space: nowrap; }
+#mode button::after { content: ''; position: absolute; inset: -12px 0 -6px; }
