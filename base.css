@@ -221,7 +221,13 @@ body[data-state=placing] .stateBig { color: var(--ink); text-shadow: none; }
 .dial input::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: var(--sel-bg); border: 1.5px solid var(--muted); }
 #saveDrink { background: var(--sel-bg); color: var(--sel-ink); }
 
-#mode { position: absolute; right: 0; overflow: visible; background: var(--card-solid, var(--bg-solid)); }
-#mode[hidden] { display: none; }
-#mode button { position: relative; min-height: 0; padding: 5px 9px; font-size: 12px; line-height: 16px; white-space: nowrap; }
-#mode button::after { content: ''; position: absolute; inset: -12px 0 -6px; }
+#when { position: relative; }
+/* Now, at stop 22 of 31, when the slider also runs ahead. */
+#when.open::after { content: ''; position: absolute; bottom: 14px; left: calc(13px + (100% - 26px) * 22 / 31); width: 1px; height: 16px; background: var(--muted); pointer-events: none; }
+#when.open input { position: relative; z-index: 1; }
+
+.mode { position: absolute; right: 0; display: flex; gap: 14px; }
+.mode[hidden] { display: none; }
+.mode button { position: relative; padding: 0 0 3px; font: inherit; line-height: 18px; white-space: nowrap; color: var(--muted); border-bottom: 1px solid transparent; }
+.mode button.on { color: var(--ink); border-color: var(--accent); }
+.mode button::after { content: ''; position: absolute; inset: -14px -7px -10px; }

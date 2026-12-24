@@ -101,7 +101,7 @@ test('a round pinned earlier than the plan holds until it arrives, then says go'
   G.addDrink(st, 'shot', NOW - 15 * M);
   G.addDrink(st, 'shot', NOW);
   const pin = NOW + 20 * M;
-  st.session.nextAt = pin;
+  st.session.next = { at: pin, portion: 1 };
   assert.equal(G.analyze(st, NOW + 19.6 * M).tNext, pin);
   assert.equal(G.analyze(st, pin + M).state === 'go' || G.analyze(st, pin + M).state === 'ease', true);
 });
@@ -109,8 +109,8 @@ test('a round pinned earlier than the plan holds until it arrives, then says go'
 test('a pin further out than the plan can see is ignored', () => {
   const st = fresh();
   G.addDrink(st, 'beer', NOW);
-  st.session.nextAt = NOW + 4 * H;
-  assert.equal(G.analyze(st, NOW).pinned, false);
+  st.session.next = { at: NOW + 4 * H, portion: 1 };
+  assert.ok(!G.analyze(st, NOW).pin);
 });
 
 test('five beers over two hours after dinner peak in a plausible range for a 150 lb man', () => {
@@ -229,7 +229,7 @@ test('dragging a different glass into the future previews the plan that dropping
   st.profile = { ...profile(), weightKg: 100 };
   G.addDrink(st, 'soju', NOW - 90 * M);
   const t = NOW + 20 * M, preview = G.analyze(st, NOW).whatIf(t, 'beer').plan;
-  st.prefs.lastType = 'beer'; st.session.nextAt = t;
+  st.prefs.lastType = 'beer'; st.session.next = { at: t, portion: 1 };
   assert.deepEqual(G.analyze(st, NOW).plan.slice(1), preview);
 });
 
@@ -426,7 +426,7 @@ test('with next rounds off, only a placed round shows, and never the ones after 
   const t = NOW + 45 * M; // the beer is finished
   assert.equal(G.analyze(st, t).state, 'track');
   const pin = t + 30 * M, preview = G.analyze(st, t).whatIf(pin, 'beer');
-  st.session.nextAt = pin;
+  st.session.next = { at: pin, portion: 1 };
   const an = G.analyze(st, t);
   assert.deepEqual([an.plan, an.state], [[pin], 'wait']);
   assert.deepEqual([...preview.curve], [...an.pl50]);
@@ -584,4 +584,17 @@ test('logging a meal keeps the night open, and a closed night’s meals never jo
 
 test('Ate before the first drink counts as fed now', () => {
   assert.equal(G.analyze(fresh(), NOW).fed, true);
+});
+
+test('a planned half shows half the rise it previews, and lasts until the first pour', () => {
+  const st = fresh(), at = NOW + H;
+  st.prefs.noPlan = true;
+  const preview = G.analyze(st, NOW).whatIf(at, 'wine', 0.5), whole = G.analyze(st, NOW).whatIf(at, 'wine');
+  assert.ok(preview.peak < whole.peak * 0.7);
+  G.placeNext(st, 'wine', at, 0.5, NOW);
+  const an = G.analyze(st, NOW);
+  assert.deepEqual([an.state, an.plan, [...an.pl50]], ['wait', [at], [...preview.curve]]);
+  assert.equal(G.nightOpen(st, NOW), true);
+  G.addDrink(st, 'beer', NOW);
+  assert.ok(!G.analyze(st, NOW).pin);
 });

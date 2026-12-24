@@ -258,7 +258,7 @@ function startNight(st, start, now) {
   const z = st.prefs.zone;
   const meals = nightOpen(st, now) ? mealList(st) : [];
   if (st.prefs.meal && !meals.length) meals.push(guess(start));
-  delete st.prefs.meals; delete st.prefs.uneaten;
+  delete st.prefs.meals; delete st.prefs.uneaten; delete st.prefs.next;
   st.session = { id: now, seed: now % 2147483647, start, touched: now, meals, vibe: st.prefs.vibe,
     zone: z ? { floor: z.floor, ceil: z.ceil } : null, drinks: [], feels: [] };
 }
@@ -278,7 +278,7 @@ function tidy(st, now) {
   });
   se.start = se.drinks[0].start;
   se.touched = now;
-  se.nextAt = null;
+  delete se.next;
 }
 
 // dur, when given, is the minutes this glass is nursed instead of its usual time.
@@ -324,6 +324,14 @@ function removeDrink(st, id, now) {
   tidy(st, now);
   return d;
 }
+
+// The round the user placed ahead. It waits in prefs before the first drink.
+function placeNext(st, type, at, portion, now) {
+  (st.session || st.prefs).next = { at, portion };
+  st.prefs.lastType = type;
+  if (!st.session) st.prefs.nightAt = now;
+}
+const unplace = st => { delete (st.session || st.prefs).next; };
 
 function finishActive(st, now) {
   const a = activeDrink(st.session, now);
@@ -524,23 +532,24 @@ function analyze(st, now) {
   let start = 0;
   if (!empty) { const lastD = drinks[drinks.length - 1]; start = Math.max(0, Math.ceil((lastD.start + spacing(p, { g: grams(lastD) }) * MIN - now) / MIN)); }
   const sipLeft = open ? Math.ceil((open.sp.e - now) / MIN) : 0;
-  const pin = se && se.nextAt && se.nextAt > now - 10 * MIN && se.nextAt <= now + PLAN_MIN * MIN ? se.nextAt : null;
+  const next = (se || st.prefs).next, pin = next && next.at > now - 10 * MIN && next.at <= now + PLAN_MIN * MIN ? next : null;
+  const sized = (Dx, portion) => ({ ...Dx, g: Dx.g * portion });
   let plan;
   const noPlan = !!st.prefs.noPlan;
   // The rounds after a drink poured c minutes from now, whose grams inp already holds.
   const follow = (Q, inp, c) => noPlan ? { times: [], inp } : Q.pace(h => Q.plan(inp, c + (h ? Q.quick : Q.slow), 0, h));
   if (pin) {
-    const c = Math.max(0, Math.round((pin - now) / MIN)), rest = follow(P, withDrink(fut, c, D), c);
-    plan = { times: [pin, ...rest.times], inp: rest.inp, dur0: null };
+    const c = Math.max(0, Math.round((pin.at - now) / MIN)), rest = follow(P, withDrink(fut, c, sized(D, pin.portion)), c);
+    plan = { times: [pin.at, ...rest.times], inp: rest.inp, dur0: null };
   } else if (noPlan) plan = { times: [], inp: fut };
   else plan = P.pace(h => P.plan(fut, h ? start : Math.max(start, sipLeft), 4 * 60, h, true));
   const tNext = plan.times.length ? plan.times[0] : null;
   const [pl10, pl50, pl90] = curves(plan.inp, [0.1, 0.5, 0.9]);
 
-  function whatIf(tPour, t) {
+  function whatIf(tPour, t, portion = 1) {
     const Dx = DRINKS[t] || D;
     const c = Math.max(0, Math.round((tPour - now) / MIN));
-    const one = withDrink(fut, c, Dx);
+    const one = withDrink(fut, c, sized(Dx, portion));
     const [m1, h1] = curves(one, [0.5, 0.75]);
     let peak = 0, kPk = c, hi = 0, dip = Infinity;
     for (let i = 0; i < HORIZON; i++) {
@@ -576,8 +585,8 @@ function analyze(st, now) {
   const lastEnd = empty ? 0 : Math.max(...spans.map(x => x.e));
   const due = tNext != null && tNext <= now + SOON;
   let state;
-  if (empty) state = 'ready';
-  else if (med < 0.002 && now - lastEnd > 60 * MIN) state = 'done';
+  if (empty && !pin) state = 'ready';
+  else if (!pin && med < 0.002 && now - lastEnd > 60 * MIN) state = 'done';
   else if (med > b.ceil) state = 'ease';
   else if (active && !due) state = 'sip';
   else if (p50[kPeak] > b.ceil + 0.002) state = 'ease';
@@ -586,7 +595,7 @@ function analyze(st, now) {
   else state = due ? 'go' : 'wait';
 
   return {
-    empty, pinned: !!pin, band: b, state, t0, kNow, p10, p50, p90, pl10, pl50, pl90, plan: plan.times, whatIf, med, slope,
+    empty, pin, band: b, state, t0, kNow, p10, p50, p90, pl10, pl50, pl90, plan: plan.times, whatIf, med, slope,
     hoursAt, fed: fw[kNow] >= 0.5, feel: feelLevel(med, slope, hours, b), nightEnd: Math.min(now, Math.max(lastEnd, t0 + (kLast + 1) * MIN)),
     tNext, sip, active, zoneMin, overMin, peak, pourDur: plan.dur0 > D.dur ? plan.dur0 : null,
   };
@@ -639,7 +648,7 @@ function nightOpen(st, now) {
   return !!st.session || (st.prefs.nightAt != null && now - st.prefs.nightAt < 8 * HOUR);
 }
 
-function resetTonight(st, nightAt) { delete st.prefs.noPlan; delete st.prefs.meals; delete st.prefs.uneaten; st.prefs.nightAt = nightAt; }
+function resetTonight(st, nightAt) { delete st.prefs.noPlan; delete st.prefs.meals; delete st.prefs.uneaten; delete st.prefs.next; st.prefs.nightAt = nightAt; }
 function beginNight(st, now) { resetTonight(st, now); }
 
 function endNight(st, an) {
@@ -730,7 +739,7 @@ async function closeOlder(reg, at) {
 }
 
 root.Ganbei = {
-  MIN, SOON, DRINKS, ORDER, BARS, bars, PLAN_MIN, load, save, onSaved, analyze, tonight, portion, grams, setPortion, mealList, meals, addMeal, moveMeal, removeMeal, setAte, FED_MIN, pour, addDrink, insertDrink, moveDrink, removeDrink, finishActive,
+  MIN, SOON, DRINKS, ORDER, BARS, bars, PLAN_MIN, load, save, onSaved, analyze, tonight, portion, grams, setPortion, mealList, meals, addMeal, moveMeal, removeMeal, setAte, FED_MIN, pour, addDrink, insertDrink, moveDrink, removeDrink, placeNext, unplace, finishActive,
   recordFeel, archive, removeNight, nightOpen, beginNight, endNight, due, rollover, checkIn, notify, notifText, band, clampZone, hm, bac, feelLevel, personal, drinksDeep,
 };
 })(typeof self !== 'undefined' ? self : this);
