@@ -283,7 +283,6 @@ function tidy(st, now) {
 // dur, when given, is the minutes this glass is nursed instead of its usual time.
 function addDrink(st, type, now, dur) {
   if (!st.session) startNight(st, now, now);
-  if (st.prefs.forecast?.mode === 'one') delete st.prefs.forecast;
   finishActive(st, now);
   const d = { id: now + Math.random(), type, start: now };
   if (dur) d.dur = dur;
@@ -523,26 +522,18 @@ function analyze(st, now) {
   const sipLeft = open ? Math.ceil((open.sp.e - now) / MIN) : 0;
   const pin = se && se.nextAt && se.nextAt > now - 10 * MIN && se.nextAt <= now + PLAN_MIN * MIN ? se.nextAt : null;
   let plan;
-  // A one-drink plan that has come due goes back to Auto.
-  const choice = st.prefs.forecast;
-  const one = choice?.mode === 'one' && ORDER.includes(choice.type) &&
-    choice.at > now && choice.at <= now + PLAN_MIN * MIN;
-  const mode = one ? 'one' : choice?.mode === 'none' ? 'none' : 'auto';
-  if (one) {
-    const c = Math.round((choice.at - now) / MIN);
-    const drink = { ...DRINKS[choice.type], g: grams(choice) };
-    plan = { times: [choice.at], inp: withDrink(fut, c, drink) };
-  } else if (mode === 'none') {
-    plan = { times: [], inp: fut };
-  } else if (pin) {
-    const c = Math.max(0, Math.round((pin - now) / MIN)), first = withDrink(fut, c, D);
-    const rest = P.pace(h => P.plan(first, c + (h ? P.quick : P.slow), 0, h));
+  const noPlan = !!st.prefs.noPlan;
+  // The rounds after a drink poured c minutes from now, whose grams inp already holds.
+  const follow = (Q, inp, c) => noPlan ? { times: [], inp } : Q.pace(h => Q.plan(inp, c + (h ? Q.quick : Q.slow), 0, h));
+  if (pin) {
+    const c = Math.max(0, Math.round((pin - now) / MIN)), rest = follow(P, withDrink(fut, c, D), c);
     plan = { times: [pin, ...rest.times], inp: rest.inp, dur0: null };
-  } else plan = P.pace(h => P.plan(fut, h ? start : Math.max(start, sipLeft), 4 * 60, h, true));
+  } else if (noPlan) plan = { times: [], inp: fut };
+  else plan = P.pace(h => P.plan(fut, h ? start : Math.max(start, sipLeft), 4 * 60, h, true));
   const tNext = plan.times.length ? plan.times[0] : null;
   const [pl10, pl50, pl90] = curves(plan.inp, [0.1, 0.5, 0.9]);
 
-  function whatIf(tPour, t, single = false) {
+  function whatIf(tPour, t) {
     const Dx = DRINKS[t] || D;
     const c = Math.max(0, Math.round((tPour - now) / MIN));
     const one = withDrink(fut, c, Dx);
@@ -552,7 +543,7 @@ function analyze(st, now) {
       if (i >= c) { if (m1[i] > peak) { peak = m1[i]; kPk = i; } hi = Math.max(hi, h1[i]); }
       else dip = Math.min(dip, m1[i]);
     }
-    const Q = planner(Dx), re = single ? { inp: one, times: [] } : Q.pace(h => Q.plan(one, c + (h ? Q.quick : Q.slow), 0, h));
+    const re = follow(planner(Dx), one, c);
     const [lo, curve, hi2] = curves(re.inp, [0.1, 0.5, 0.9]);
     return { curve, lo, hi: hi2, plan: re.times, peak, tPeak: now + kPk * MIN, peakHi: hi, dipBefore: dip };
   }
@@ -586,12 +577,12 @@ function analyze(st, now) {
   else if (med > b.ceil) state = 'ease';
   else if (active && !due) state = 'sip';
   else if (p50[kPeak] > b.ceil + 0.002) state = 'ease';
-  else if (mode === 'none') state = 'track';
+  else if (noPlan && tNext == null) state = 'track';
   else if (tNext == null) state = p50[kPeak] >= b.floor ? 'coast' : 'smaller';
   else state = due ? 'go' : 'wait';
 
   return {
-    empty, mode, planned: one ? choice : null, pinned: !!pin, band: b, state, t0, kNow, p10, p50, p90, pl10, pl50, pl90, plan: plan.times, whatIf, med, slope,
+    empty, pinned: !!pin, band: b, state, t0, kNow, p10, p50, p90, pl10, pl50, pl90, plan: plan.times, whatIf, med, slope,
     hoursAt, fed: fw[kNow] >= 0.5, fedUntil: settle > 0 ? now + settle * MIN : null, feel: feelLevel(med, slope, hours, b), nightEnd: Math.min(now, Math.max(lastEnd, t0 + (kLast + 1) * MIN)),
     tNext, sip, active, zoneMin, overMin, peak, pourDur: plan.dur0 > D.dur ? plan.dur0 : null,
   };
@@ -630,7 +621,7 @@ function archive(st, an) {
   };
   st.history.push(sum);
   st.prefs.pendingCheck = sum.id;
-  delete st.prefs.forecast;
+  delete st.prefs.noPlan;
   st.prefs.nightAt = null;
   st.session = null;
   return sum;
@@ -645,11 +636,11 @@ function nightOpen(st, now) {
   return !!st.session || (st.prefs.nightAt != null && now - st.prefs.nightAt < 8 * HOUR);
 }
 
-function beginNight(st, now) { delete st.prefs.forecast; delete st.prefs.meals; st.prefs.nightAt = now; }
+function beginNight(st, now) { delete st.prefs.noPlan; delete st.prefs.meals; st.prefs.nightAt = now; }
 
 function endNight(st, an) {
   if (st.session) return archive(st, an);
-  delete st.prefs.forecast;
+  delete st.prefs.noPlan;
   delete st.prefs.meals;
   st.prefs.nightAt = null;
   return null;
@@ -692,7 +683,6 @@ function bac(x) { return x.toFixed(3).replace(/^0/, ''); }
 function notifText(an) {
   const arrow = an.slope > 0.004 ? '↗' : an.slope < -0.004 ? '↘' : '→';
   const body = (() => {
-    if (an.planned && an.state !== 'ease') return `Planned · ${serving(an.planned)} at ${hm(an.tNext)}`;
     switch (an.state) {
     case 'wait': return `Next round at ${hm(an.tNext)}`;
     case 'go': return 'Next round: pour whenever · 干杯';

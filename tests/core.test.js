@@ -423,24 +423,21 @@ test('portions scale intake, survive moves and archiving, and default to full', 
   assert.deepEqual(st.history[0].drinks, ['beer']);
 });
 
-test('one future serving is forecast only and expires without being logged', () => {
+test('with next rounds off, only a placed round shows, and never the ones after it', () => {
   const st = fresh();
-  const at = NOW + 30 * M;
-  st.prefs.forecast = { mode: 'one', type: 'beer', portion: 1.5, at };
-  const one = G.analyze(st, NOW);
-  assert.deepEqual(one.plan, [at]);
-  st.prefs.forecast.portion = 1;
-  assert.ok(Math.max(...one.pl50) > Math.max(...G.analyze(st, NOW).pl50));
-  assert.equal(st.session, null);
-  assert.equal(G.analyze(st, at).mode, 'auto');
-  G.addDrink(st, 'wine', NOW);
-  assert.equal(st.prefs.forecast, undefined);
-  assert.equal(G.analyze(st, NOW).mode, 'auto');
-  assert.equal(st.session.drinks.length, 1);
-  st.prefs.forecast = { mode: 'none' };
-  const none = G.analyze(st, NOW + 45 * M); // the wine is finished
-  assert.equal(none.mode, 'none');
-  assert.equal(none.state, 'track');
+  G.addDrink(st, 'beer', NOW);
+  st.prefs.noPlan = true;
+  const t = NOW + 45 * M; // the beer is finished
+  assert.equal(G.analyze(st, t).state, 'track');
+  const pin = t + 30 * M, preview = G.analyze(st, t).whatIf(pin, 'beer');
+  st.session.nextAt = pin;
+  const an = G.analyze(st, t);
+  assert.deepEqual([an.plan, an.state], [[pin], 'wait']);
+  assert.deepEqual([...preview.curve], [...an.pl50]);
+  assert.equal(G.analyze(st, pin).state, 'go');
+  assert.equal(G.analyze(st, pin + 11 * M).state, 'track');
+  G.beginNight(st, t);
+  assert.equal(st.prefs.noPlan, undefined);
 });
 
 test('12-hour wine backfill leaves the recent meal and current BAC distribution intact', () => {

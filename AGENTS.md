@@ -7,7 +7,6 @@ A static PWA with no build step and no backend. State lives in IndexedDB on the 
 - `core.js`: the model, storage, cross-tab sync and notification text. The service worker loads it too (`importScripts`), so it has no DOM and no modules.
 - `app.js`: the screen, the chart and every drag.
 - `sw.js`: offline cache and the notification's buttons.
-- `transfer.js`: settings export and import through one allowlist, checked both ways. Drinks and history never go in the file; a new profile or prefs field stays out until it's added there.
 - `bars/<id>.css` and `bars/<id>.js`: one bar each. The contract for `bars/<id>.js` sits above `BAR` in `app.js`.
 - `docs/`: the README's GIFs and stills.
 
@@ -23,7 +22,7 @@ A static PWA with no build step and no backend. State lives in IndexedDB on the 
 - A new font's notice goes in `fonts/OFL.txt`. A subset of a font with a Reserved Font Name gets a new name (`Ganbei Josefin`, `Ganbei Marcellus`).
 - Drinks change only through `core.js` (`addDrink`, `insertDrink`, `moveDrink`, `removeDrink`, `setPortion`), which keeps at most one glass open. A drink without `portion` is one whole glass; the notification's +1 always pours one.
 - Meals change only through `core.js` (`addMeal`, `moveMeal`, `removeMeal`, `setAte`). The model reads meal times, never the first drink, so a backfill can't move a meal. Before the first drink they wait in `prefs.meals`, and `prefs.meal` (Ate) becomes one at the first glass.
-- `prefs.forecast` changes only the projection, never the log. `beginNight`, `endNight` and `archive` clear it with `prefs.meals`; a new way to start or end a night clears both.
+- `session.nextAt` is the round the user placed; `prefs.noPlan` hides the suggested ones, so only a placed round shows. Neither touches the log. `beginNight`, `endNight` and `archive` clear `noPlan` and `prefs.meals`; a new way to start or end a night clears both.
 - A night starts and ends only through `core.js` (`beginNight`, `endNight`). `due` decides what shows before the main screen.
 - The app offers a new night only when it opens or comes back to the front, never from the timed refresh, or it covers a check-in that comes due.
 - Keys and certificates never go in the repo; `.gitignore` blocks them.

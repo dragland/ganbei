@@ -40,7 +40,6 @@
   </main>
 
   <footer>
-    <button id="forecastBtn"><span>Future drinks</span><b id="forecastSummary"></b><span aria-hidden="true">›</span></button>
     <div id="drinkStrip" class="drinkStrip"></div>
   </footer>
 </div>
@@ -50,29 +49,13 @@
 <div id="drinkSheet" class="sheet" hidden>
   <div class="drinkHeading">
     <h3 id="drinkSheetTitle"></h3>
-    <button id="earlier" aria-controls="drinkWhen" aria-expanded="false">Earlier</button>
+    <button id="earlier" aria-controls="timePresets" aria-expanded="false">Earlier</button>
   </div>
-  <div id="drinkWhen" hidden>
-    <div class="planRow clockRow">
-      <input type="time" id="drinkClock" aria-label="Drink time" required>
-      <output id="drinkDay" for="drinkClock"></output>
-    </div>
-    <div class="seg" id="timePresets" aria-label="Time ago">
-      <button data-ago="0">Now</button><button data-ago="30">30m</button>
-      <button data-ago="60">1h</button><button data-ago="120">2h</button>
-      <button data-ago="180">3h</button><button data-ago="240">4h</button>
-    </div>
-  </div>
-  <div id="forecastOptions" hidden>
-    <div class="seg" id="forecastMode">
-      <button data-v="auto">Auto</button><button data-v="one">One drink</button><button data-v="none">None</button>
-    </div>
-    <p class="fine" id="forecastHint"></p>
-    <div class="planRow" id="forecastFields">
-      <select id="forecastType" aria-label="Drink"></select>
-      <label>In <input id="forecastDelay" type="number" inputmode="numeric" min="1" max="180" step="1"> min</label>
-      <output id="forecastTime"></output>
-    </div>
+  <div class="seg" id="timePresets" aria-label="Time ago" hidden>
+    <button data-ago="0">Now</button><button data-ago="30">30m</button>
+    <button data-ago="60">1h</button><button data-ago="120">2h</button>
+    <button data-ago="240">4h</button><button data-ago="480">8h</button>
+    <button data-ago="720">12h</button>
   </div>
   <div id="portionControls">
     <div class="seg" aria-label="Portion of a glass">
@@ -109,16 +92,14 @@
   <div class="q">Tonight</div>
   <div class="seg" data-name="meal"><button data-v="1">Ate</button><button data-v="0">No food</button></div>
   <div class="seg" data-name="vibe"><button data-v="chill"></button><button data-v="buzzed"></button><button data-v="send"></button><button data-v="mine" class="mine"></button></div>
+  <div class="q">Next rounds</div>
+  <div class="seg" data-name="plan"><button data-v="1">Auto</button><button data-v="0">Off</button></div>
   <button id="endNight" class="rowBtn danger"></button>
 
   <div class="q">Tolerance</div>
   <div class="stepRow" data-k="buzzN"><span>Buzzed at</span><button data-d="-1">−</button><b></b><button data-d="1">+</button></div>
   <div class="stepRow" data-k="farN"><span>Too far at</span><button data-d="-1">−</button><b></b><button data-d="1">+</button></div>
   <div class="seg" data-name="p-freq"><button data-v="rare">Rarely</button><button data-v="weekly">Weekly</button><button data-v="often">A lot</button></div>
-
-  <div class="q">Settings file</div>
-  <div class="row"><button id="exportPrefs">Export</button><button id="importPrefs">Import</button></div>
-  <p class="fine">Includes your profile and calibration. Keep the file private. Drinks and history stay on this device.</p>
 
   <div class="q">Nights</div>
   <div id="history" class="history"></div>
@@ -142,7 +123,7 @@
   <div class="infoBody">
     <div class="infoItem"><i class="sw curve"></i><div><b>Your curve</b><p>The curve estimates BAC from your entries and profile. The haze shows the middle 80% of simulated forecasts. Actual BAC can fall outside it.</p></div></div>
     <div class="infoItem"><i class="sw zone"></i><div><b>The zone</b><p>Where your nights go best. Drag its edges, or tap yourself to say how it feels.</p></div></div>
-    <div class="infoItem"><i class="sw next"></i><div><b>The plan</b><p>Rounds timed to land as the last one fades. Scrub to preview; drag a glass into the future, or tap Future drinks, to plan one.</p></div></div>
+    <div class="infoItem"><i class="sw next"></i><div><b>The plan</b><p>Rounds timed to land as the last one fades. Drag the next one anywhere, or drop another glass in the future; the rest follows. Turn next rounds off in the menu and only the one you place shows.</p></div></div>
     <div class="infoItem"><i class="sw record"></i><div><b>Glasses</b><p>Tap a glass, then how much. Drag one onto the graph to place it in time; swipe across them to look back. Tap a logged glass to change or remove it. Counted as standard drinks: a cocktail is a bit more than one, a bottle of soju 2½, sipped over an hour or until your next drink.</p></div></div>
     <div class="infoItem"><i class="sw food"></i><div><b>Food</b><p>A meal slows and lowers what follows for about three hours, shown as a line under the time axis. Ate puts one where the night starts; tap Meal, or drag it onto the graph, for any other.</p></div></div>
     <div class="you">
@@ -153,7 +134,6 @@
         <div><b id="youZone"></b><small>drinks deep</small></div>
       </div>
     </div>
-    <p class="fine">This estimate cannot tell you whether you are sober or safe to drive.</p>
     <div class="center"><a class="gh" href="https://github.com/dragland" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg><span>@dragland</span></a></div>
   </div>
 </div>
@@ -170,7 +150,6 @@
       <div class="heroMark" lang="zh-Hans">干杯</div>
       <div id="barQ" class="q"></div>
       <div id="bars" class="bars"></div>
-      <button class="link" id="restorePrefs">Import settings</button>
       <a class="gh" href="https://github.com/dragland" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg><span>@dragland</span></a>
     </div>
     <button class="primary next" disabled></button>
@@ -260,7 +239,6 @@
 <script src="bars/space.js"></script>
 <script src="bars/deco.js"></script>
 <script src="bars/noir.js"></script>
-<script src="transfer.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

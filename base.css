@@ -207,34 +207,22 @@ body[data-state=placing] .stateBig { color: var(--ink); text-shadow: none; }
   .heroMark { margin-bottom: 8px; }
   .barCard { height: 132px; }
   .barArt { top: 12px; width: 84px; margin-left: -42px; }
-  .step .gh, #restorePrefs { display: none; }
+  .step .gh { display: none; }
 }
 
-#forecastBtn, .planRow, .planRow label { display: flex; align-items: center; gap: 8px; }
-#forecastBtn { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius); font-family: var(--control-font, var(--body-font)); font-size: var(--control-size, 14px); }
-#forecastSummary { margin-left: auto; color: var(--ink); font-weight: 500; }
+.planRow { display: flex; align-items: center; gap: 8px; }
 #drinkSheet { max-height: 92dvh; overflow: auto; }
 .planRow { margin-top: 10px; justify-content: space-between; font-size: 14px; }
-.planRow input, .planRow select { color: var(--ink); background: var(--sheet-bg); font: inherit; font-size: 16px; border: 1px solid var(--line); border-radius: var(--radius); height: 44px; text-align: center; min-width: 0; }
-.planRow input[type=number] { width: 68px; appearance: textfield; }
-.planRow input::-webkit-inner-spin-button { appearance: none; }
 .planRow input[type=range] { flex: 1; height: 44px; border: 0; background: none; appearance: none; }
 .planRow input[type=range]::-webkit-slider-runnable-track { height: 2px; background: var(--line); border-radius: 1px; }
 .planRow input[type=range]::-moz-range-track { height: 2px; background: var(--line); border-radius: 1px; }
 .planRow input[type=range]::-webkit-slider-thumb { appearance: none; width: 22px; height: 22px; margin-top: -10px; border-radius: 50%; background: var(--sel-bg); border: 1px solid var(--line); }
 .planRow input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--sel-bg); border: 1px solid var(--line); }
-#forecastFields { flex-wrap: wrap; }
-#forecastFields select { flex: 1; }
-#forecastTime { color: var(--ink); }
 #drinkSheet .fine { font-size: 13px; }
 #saveDrink { background: var(--sel-bg); color: var(--sel-ink); }
-#saveDrink:disabled { opacity: .5; }
 
 .drinkHeading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .drinkHeading h3 { margin: 0; }
 .drinkHeading:has(#earlier[hidden]) h3 { margin-inline: auto; }
 #earlier { flex: none; color: var(--ink); padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; font-family: var(--control-font, var(--body-font)); font-size: 13px; }
-#drinkDay { font-size: 13px; color: var(--muted); }
-#drinkWhen .clockRow { margin: 0; flex-wrap: wrap; }
-#drinkClock { flex: 1; min-width: 160px; height: 56px; color-scheme: dark; padding: 0 10px; font-family: var(--num-font); font-size: 23px; color: var(--ink); }
 #timePresets { margin-top: 10px; }
