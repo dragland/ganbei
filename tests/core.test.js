@@ -639,3 +639,13 @@ test('a round placed before the first drink is notified, and an empty night is n
   await G.notify(reg, st, NOW);
   assert.match(reg.shown[0].body, /^Next round at/);
 });
+
+test('the notification offers and pours the placed size, but only of the placed drink', async () => {
+  const placed = () => { const st = nightOn(); G.placeNext(st, 'shot', NOW + 10 * M, 2.5, NOW); return st; };
+  const st = placed(), reg = phoneReg('android');
+  await G.notify(reg, st, NOW);
+  assert.ok(reg.shown[0].actions.some(a => a.title === '+2½ Shot'));
+  assert.equal(G.portion(G.pour(st, 'shot', NOW)), 2.5);
+  assert.equal(G.portion(G.pour(st, 'shot', NOW + M)), 1);
+  assert.equal(G.portion(G.pour(placed(), 'beer', NOW)), 1);
+});

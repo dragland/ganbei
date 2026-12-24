@@ -344,8 +344,10 @@ function finishActive(st, now) {
 
 // A bottle the plan stretched out to fit is nursed for as long as the plan assumed.
 function pour(st, type, now) {
-  const stretch = DRINKS[type].slowest && type === st.prefs.lastType ? analyze(st, now).pourDur : null;
-  return addDrink(st, type, now, stretch);
+  const { pin, pourDur } = type === st.prefs.lastType ? analyze(st, now) : {};
+  const d = addDrink(st, type, now, DRINKS[type].slowest && pourDur);
+  if (pin) setPortion(st, d.id, pin.portion);
+  return d;
 }
 
 function tonight(st) {
@@ -691,6 +693,7 @@ function hm(t) {
   h = h % 12 || 12;
   return `${h}:${String(m).padStart(2, '0')}${ap}`;
 }
+const quarter = n => { const q = Math.round(n * 4) / 4, w = Math.floor(q); return `${w || (q % 1 ? '' : '0')}${['', '¼', '½', '¾'][(q - w) * 4]}`; };
 function bac(x) { return x.toFixed(3).replace(/^0/, ''); }
 
 function notifText(an) {
@@ -726,7 +729,7 @@ async function showNotif(reg, st, now, an) {
   if (txt) {
     const actions = [];
     if (an.active) actions.push({ action: 'done', title: `Done with ${DRINKS[an.active.type].label.toLowerCase()}` });
-    actions.push({ action: 'drink', title: `+1 ${DRINKS[st.prefs.lastType].label}` });
+    actions.push({ action: 'drink', title: `+${an.pin ? quarter(an.pin.portion) : 1} ${DRINKS[st.prefs.lastType].label}` });
     await reg.showNotification(txt.title, {
       body: txt.body, tag: 'ganbei', renotify: false, silent: true,
       icon: 'icon-192.png', badge: 'badge-96.png', actions, timestamp: now, data: { at },
@@ -742,6 +745,6 @@ async function closeOlder(reg, at) {
 
 root.Ganbei = {
   MIN, SOON, DRINKS, ORDER, BARS, bars, PLAN_MIN, load, save, onSaved, analyze, tonight, portion, grams, setPortion, mealList, meals, addMeal, moveMeal, removeMeal, setAte, FED_MIN, pour, addDrink, insertDrink, moveDrink, removeDrink, placeNext, unplace, finishActive,
-  recordFeel, archive, removeNight, nightOpen, beginNight, endNight, due, rollover, checkIn, notify, notifText, band, clampZone, hm, bac, feelLevel, personal, drinksDeep,
+  recordFeel, archive, removeNight, nightOpen, beginNight, endNight, due, rollover, checkIn, notify, notifText, band, clampZone, hm, bac, quarter, feelLevel, personal, drinksDeep,
 };
 })(typeof self !== 'undefined' ? self : this);

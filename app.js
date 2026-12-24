@@ -42,7 +42,7 @@ const put = (s, type, id, t, now) => type === 'meal' ? (id ? G.moveMeal(s, id, t
   : id ? G.moveDrink(s, id, t, now) : G.insertDrink(s, type, t, now);
 const pad = n => String(n).padStart(2, '0');
 const whole = n => String(Math.round(n));
-const quarter = n => { const q = Math.round(n * 4) / 4, w = Math.floor(q); return `${w || (q % 1 ? '' : '0')}${['', '¼', '½', '¾'][(q - w) * 4]}`; };
+const { quarter } = G;
 const std = ds => ds.reduce((s, d) => s + G.grams(d) / 14, 0);
 const tally = h => quarter(std(h.log || h.drinks.map(type => ({ type }))));
 const drinks = r => ['¼', '½', '¾', '1'].includes(r) ? 'drink' : 'drinks';
@@ -657,7 +657,7 @@ function wireChart() {
       let best = null, bd = 24;
       hits.forEach(h => { const dd = Math.hypot(h.x - x, h.y - y); if (dd < bd) { bd = dd; best = h; } });
       if (best?.d.planned) { cv.setPointerCapture(e.pointerId); feelTap = { x: e.clientX, y: e.clientY, open: () => openDrinkSheet(best.d) }; return; }
-      if (best) { cv.setPointerCapture(e.pointerId); beginPlace({ type: best.d.type, item: best.d, grab: x - geo.X(best.d.start), sx: e.clientX, sy: e.clientY }); return; }
+      if (best) { cv.setPointerCapture(e.pointerId); beginPlace({ type: best.d.type, item: best.d, grab: x - (best.d.guess ? best.x : geo.X(best.d.start)), sx: e.clientX, sy: e.clientY }); return; }
     }
     const onCap = cap && cap.feel && geo.caption && x > geo.caption.x0 && x < geo.caption.x1 && y > geo.caption.y0 && y < geo.caption.y1;
     if (onCap || (geo.rider && !an.empty && Math.hypot(x - geo.rider.x, y - geo.rider.y) < 28)) { cv.setPointerCapture(e.pointerId); feelTap = { x: e.clientX, y: e.clientY, open: () => openSheet('feelSheet') }; return; } // opens on release, so this tap's click can't land on the sheet
@@ -751,8 +751,7 @@ function openDrinkSheet(d) {
   $('whenScale').value = AGO.reduce((best, m, i) => Math.abs(m - back) < Math.abs(AGO[best] - back) ? i : best, 0);
   showWhen();
   $('amount').hidden = meal;
-  const due = !d.id && d.type === st.prefs.lastType && an?.pin && !later(an.pin.at);
-  if (!meal) { $('amountScale').value = d.portion || (due ? an.pin.portion : 1); showAmount(); }
+  if (!meal) { $('amountScale').value = d.portion || (!d.id && d.type === st.prefs.lastType && an?.pin?.portion) || 1; showAmount(); }
   $('removeDrink').hidden = !(d.id || d.planned || d.guess);
   openSheet('drinkSheet');
 }
@@ -918,7 +917,7 @@ function wire() {
     const size = $('amountScale').valueAsNumber;
     sheetDrink = null;
     if (type === 'meal') { if (moved) put(st, type, id, start || now, now); }
-    else if (later(start)) G.placeNext(st, type, start, size, now);
+    else if (later(start)) { G.placeNext(st, type, start, size, now); askNotif(); }
     else {
       let target = id;
       if (!id) {
