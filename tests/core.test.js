@@ -100,11 +100,39 @@ test('a round pinned earlier than the plan holds until it arrives, then says go'
   assert.equal(G.analyze(st, pin + M).state === 'go' || G.analyze(st, pin + M).state === 'ease', true);
 });
 
-test('a pin further out than the plan can see is ignored', () => {
-  const st = fresh();
+test('a late pin and its preview agree beyond both default windows', () => {
+  const st = fresh(), at = NOW + 8 * H;
   G.addDrink(st, 'beer', NOW);
-  st.session.next = { at: NOW + 4 * H, portion: 1 };
-  assert.ok(!G.analyze(st, NOW).pin);
+  const before = G.analyze(st, NOW);
+  const preview = before.whatIf(at, 'wine', 0.75);
+  G.placeNext(st, 'wine', at, 0.75, NOW);
+  const after = G.analyze(st, NOW);
+  assert.equal(after.tNext, at);
+  assert.equal(after.med, before.med);
+  assert.ok(after.pl50[8 * 60 + 30] > after.pl50[8 * 60]);
+  assert.deepEqual(after.pl50, preview.curve);
+  assert.ok(preview.tPeak > at);
+});
+
+test('residual curve continues past six hours and matches a later replay', () => {
+  const st = fresh();
+  st.prefs.meal = false;
+  st.prefs.noPlan = true;
+  for (let i = 0; i < 10; i++) G.addDrink(st, 'beer', NOW - (10 - i) * 15 * M);
+  const a = G.analyze(st, NOW);
+  assert.ok(a.p90.length > a.kNow + 360);
+  assert.ok(a.p90.at(-1) < 0.002);
+  assert.ok(a.pl90.at(-1) < 0.002);
+  assert.equal(a.p50[a.kNow + 419], G.analyze(st, NOW + 7 * H).med);
+  assert.equal(a.p50[a.kNow + 419], a.pl50[419]);
+});
+
+test('the equivalent-drink scale interpolates past its old lookup table', () => {
+  const p = profile();
+  const x = G.drinksDeep(p, 1);
+  assert.ok(x > 30 && Number.isFinite(x));
+  assert.ok(G.drinksDeep(p, 1.01) > x);
+  assert.equal(G.drinksDeep(p, 0), 0);
 });
 
 test('five beers over two hours after dinner peak in a plausible range for a 150 lb man', () => {
@@ -640,12 +668,104 @@ test('a round placed before the first drink is notified, and an empty night is n
   assert.match(reg.shown[0].body, /^Next round at/);
 });
 
-test('the notification offers and pours the placed size, but only of the placed drink', async () => {
+test('the notification repeats the confirmed size for the same drink', async () => {
   const placed = () => { const st = nightOn(); G.placeNext(st, 'shot', NOW + 10 * M, 2.5, NOW); return st; };
   const st = placed(), reg = phoneReg('android');
   await G.notify(reg, st, NOW);
   assert.ok(reg.shown[0].actions.some(a => a.title === '+2½ Shot'));
   assert.equal(G.portion(G.pour(st, 'shot', NOW)), 2.5);
-  assert.equal(G.portion(G.pour(st, 'shot', NOW + M)), 1);
+  assert.equal(G.portion(G.pour(st, 'shot', NOW + M)), 2.5);
   assert.equal(G.portion(G.pour(placed(), 'beer', NOW)), 1);
+});
+
+test('portions follow the most recent glass of each kind this night only', () => {
+  const st = fresh();
+  const first = G.pour(st, 'cocktail', NOW, 2);
+  const beer = G.pour(st, 'beer', NOW + H);
+  assert.equal(G.portion(beer), 1);
+  assert.equal(G.nextPortion(st, 'cocktail', NOW + H), 2);
+  const last = G.pour(st, 'cocktail', NOW + 2 * H);
+  assert.equal(G.portion(last), 2);
+  G.setPortion(st, first.id, 0.75);
+  assert.equal(G.nextPortion(st, 'cocktail', NOW + 2 * H), 2);
+  G.setPortion(st, last.id, 1);
+  assert.equal(G.nextPortion(st, 'cocktail', NOW + 2 * H), 1);
+  G.removeDrink(st, last.id, NOW + 2 * H);
+  assert.equal(G.nextPortion(st, 'cocktail', NOW + 2 * H), 0.75);
+  G.endNight(st, G.analyze(st, NOW + 2 * H));
+  assert.equal(G.nextPortion(st, 'cocktail', NOW + 2 * H), 1);
+});
+
+test('the automatic forecast repeats the portion without adding anything to the log', async () => {
+  const st = nightOn(), reg = phoneReg('android');
+  const now = NOW + 3 * H;
+  G.pour(st, 'cocktail', now - 2 * H, 0.5);
+  const an = G.analyze(st, now);
+  assert.equal(an.planPortion, 0.5);
+  assert.ok(an.plan.length > 1);
+  await G.notify(reg, st, now, an);
+  assert.ok(reg.shown[0].actions.some(a => a.title === '+½ Cocktail'));
+  assert.equal(reg.shown[0].data.portion, 0.5);
+  const preview = an.whatIf(now + 15 * M, 'cocktail');
+  G.placeNext(st, 'cocktail', now + 15 * M, 0.5, now);
+  const pin = G.analyze(st, now);
+  assert.deepEqual(pin.pl50, preview.curve);
+  assert.deepEqual(pin.plan.slice(1), preview.plan);
+  assert.equal(st.session.drinks.length, 2);
+  assert.equal(G.portion(G.pour(st, 'cocktail', now + 15 * M, 1)), 1);
+  assert.equal(G.nextPortion(st, 'cocktail', now + 15 * M), 1);
+});
+
+test('a double cocktail is modeled as twice the grams for all future servings', () => {
+  const st = fresh();
+  st.profile.buzzN = 6;
+  st.profile.farN = 10;
+  G.pour(st, 'cocktail', NOW - 3 * H, 2);
+  const an = G.analyze(st, NOW);
+  assert.equal(an.planPortion, 2);
+  assert.ok(an.plan.length >= 2);
+  const replay = structuredClone(st);
+  replay.prefs.noPlan = true;
+  for (const at of an.plan) G.pour(replay, 'cocktail', at, 2);
+  const end = NOW + 4 * H;
+  const logged = G.analyze(replay, end);
+  assert.deepEqual(an.pl50.slice(0, 240), logged.p50.slice(logged.kNow - 240, logged.kNow));
+});
+
+test('an empty night survives until its late pin expires', () => {
+  const st = fresh(), at = NOW + 9 * H;
+  G.placeNext(st, 'wine', at, 2, NOW);
+  G.rollover(st, NOW + 8 * H);
+  assert.equal(G.analyze(st, at + M).pin?.at, at);
+  G.rollover(st, at + 11 * M);
+  assert.equal(G.due(st, at + 11 * M), 'night');
+});
+
+test('half beers replay at the forecast times even across long gaps', () => {
+  const st = fresh();
+  G.pour(st, 'beer', NOW - 31 * M, 0.5);
+  const an = G.analyze(st, NOW);
+  assert.ok(an.plan.length > 1);
+  for (const at of an.plan) G.pour(st, 'beer', at);
+  const logged = G.analyze(st, NOW + 6 * H);
+  assert.deepEqual(an.pl50.slice(0, 360), logged.p50.slice(logged.kNow - 360, logged.kNow));
+});
+
+test('notification clicks honor the displayed size, including older pinned notifications', async () => {
+  const handlers = {}, st = fresh(), now = Date.now();
+  const self = { addEventListener: (name, fn) => { handlers[name] = fn; },
+    Ganbei: { ...G, load: async () => st, save() {}, notify() {} } };
+  require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('../sw.js'), 'utf8'),
+    { self, importScripts() {}, URL, location: 'https://example.org/' });
+  async function press(data) {
+    let done;
+    handlers.notificationclick({ action: 'drink', notification: { data }, waitUntil(p) { done = p; } });
+    await done;
+    return st.session.drinks.at(-1);
+  }
+  G.placeNext(st, 'shot', now + 10 * M, 2.5, now);
+  assert.equal(G.portion(await press({ at: now })), 2.5);
+  st.session.drinks[0].start -= M;
+  const d = await press({ at: now, type: 'wine', portion: 1.5 });
+  assert.deepEqual([d.type, G.portion(d)], ['wine', 1.5]);
 });
