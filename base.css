@@ -222,8 +222,7 @@ body[data-state=placing] .stateBig { color: var(--ink); text-shadow: none; }
 #saveDrink { background: var(--sel-bg); color: var(--sel-ink); }
 
 #when { position: relative; }
-/* NOW_STOP / (AGO.length - 1) in app.js. */
-#when.open::after { content: ''; position: absolute; bottom: 14px; left: calc(13px + (100% - 26px) * 22 / 31); width: 1px; height: 16px; background: var(--muted); pointer-events: none; }
+#when.open::after { content: ''; position: absolute; bottom: 14px; left: calc(13px + (100% - 26px) * var(--now, 0.71)); width: 1px; height: 16px; background: var(--muted); pointer-events: none; }
 #when.open input { position: relative; z-index: 1; }
 
 .mode { position: absolute; right: 0; display: flex; gap: 14px; }

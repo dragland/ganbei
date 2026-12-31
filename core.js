@@ -18,7 +18,7 @@ const ORDER = ['beer', 'wine', 'cocktail', 'shot', 'baijiu', 'soju'];
 const BARS = ['tiki', 'space', 'deco', 'noir'], bars = {};
 const N_PARTICLES = 160;
 const KM = 0.01;           // Michaelis-Menten constant, g/dL
-const HORIZON = 6 * 60;    // minutes simulated past now
+const BASE_FORECAST = 6 * 60;
 const PLAN_MIN = 3 * 60;   // minutes ahead the plan schedules rounds
 const SOON = 20000;        // ms
 const FED_MIN = 3 * 60;    // minutes after a meal that its effect is half gone
@@ -156,6 +156,17 @@ const sipEnd = d => d.start + (d.dur || DRINKS[d.type].dur) * MIN;
 const portion = d => d.portion || 1;
 const grams = d => DRINKS[d.type].g * portion(d);
 
+function placed(st, now) {
+  const next = (st.session || st.prefs).next;
+  return next && next.at > now - 10 * MIN ? next : null;
+}
+
+function nextPortion(st, type, now) {
+  const next = placed(st, now);
+  if (type === st.prefs.lastType && next) return portion(next);
+  return st.session?.drinks.findLast(d => d.type === type)?.portion || 1;
+}
+
 function setPortion(st, id, value) {
   const d = st.session?.drinks.find(x => x.id === id);
   if (!d) return;
@@ -217,11 +228,17 @@ const deepCache = new Map();
 function drinksDeep(p, bac) {
   const key = [p.sex, p.weightKg, p.heightCm, p.age, p.freq].join();
   let peaks = deepCache.get(key);
-  if (!peaks) { peaks = [0]; for (let n = 1; n <= 30; n++) peaks.push(anchorPeak(p, n)); deepCache.set(key, peaks); }
-  for (let n = 1; n <= 30; n++) {
+  if (!peaks) { peaks = [0]; deepCache.set(key, peaks); }
+  if (!Number.isFinite(bac)) return NaN;
+  if (bac <= 0) return 0;
+  for (let n = 1; ; n++) {
+    if (n === peaks.length) {
+      const peak = anchorPeak(p, n);
+      if (!Number.isFinite(peak) || peak <= peaks[n - 1]) return NaN;
+      peaks.push(peak);
+    }
     if (peaks[n] >= bac) return n - 1 + (bac - peaks[n - 1]) / (peaks[n] - peaks[n - 1]);
   }
-  return 30;
 }
 
 function clampZone(z, top = 0.30) {
@@ -343,10 +360,10 @@ function finishActive(st, now) {
 }
 
 // A bottle the plan stretched out to fit is nursed for as long as the plan assumed.
-function pour(st, type, now) {
-  const { pin, pourDur } = type === st.prefs.lastType ? analyze(st, now) : {};
-  const d = addDrink(st, type, now, DRINKS[type].slowest && pourDur);
-  if (pin) setPortion(st, d.id, pin.portion);
+function pour(st, type, now, size = nextPortion(st, type, now)) {
+  const planned = DRINKS[type].slowest && type === st.prefs.lastType && size === nextPortion(st, type, now);
+  const d = addDrink(st, type, now, planned && analyze(st, now).pourDur);
+  setPortion(st, d.id, size);
   return d;
 }
 
@@ -412,7 +429,10 @@ function analyze(st, now) {
   const spans = drinks.map(drinkSpan);
   const t0 = Math.floor((empty ? now : Math.min(...spans.map(x => x.s))) / MIN) * MIN - 10 * MIN;
   const kNow = Math.max(1, Math.floor((now - t0) / MIN));
-  const n = kNow + HORIZON;
+  const pin = placed(st, now);
+  const forecastMinutes = at => Math.max(BASE_FORECAST, Math.ceil((at - now) / MIN) + PLAN_MIN);
+  const horizon = forecastMinutes(pin?.at ?? now);
+  const n = kNow + horizon;
   const fw = fedWeights(meals(st, now).map(m => m.start), t0, n);
   let settle = n; while (settle > kNow && !fw[settle - 1]) settle--;
   settle -= kNow; // minutes from now until no meal is slowing absorption
@@ -420,13 +440,36 @@ function analyze(st, now) {
   for (const x of spans) addGrams(arr, t0, x.s, x.e, x.g);
 
   const traj = pts.map(() => new Float32Array(n));
+  const ends = [];
   const atNow = pts.map((pt, j) => {
     const record = (i, C) => { traj[j][i] = C; };
     const r = run(pt, arr, 0, kNow, 0, 0, record, fw);
-    run(pt, arr, kNow, n, r.S, r.C, record, fw);
+    ends.push(run(pt, arr, kNow, n, r.S, r.C, record, fw));
     return r;
   });
-  const [p10, p50, p90] = columnQuantiles(traj, n, [0.1, 0.5, 0.9]);
+  function forecast(rows, states, qs) {
+    const parts = [columnQuantiles(rows, rows[0].length, qs)];
+    const tail = pts.length - 1 - Math.round(0.9 * (pts.length - 1));
+    while (states.filter((x, j) => x.C + x.S / pts[j].vd >= 0.002).length > tail) {
+      const block = pts.map((pt, j) => {
+        const a = new Float32Array(60);
+        for (let i = 0; i < a.length; i++) {
+          step(pt, pt.fast, states[j], 0);
+          a[i] = states[j].C;
+        }
+        return a;
+      });
+      parts.push(columnQuantiles(block, 60, qs));
+    }
+    if (parts.length === 1) return parts[0];
+    return qs.map((_, k) => {
+      const out = new Float32Array(rows[0].length + 60 * (parts.length - 1));
+      let offset = 0;
+      for (const part of parts) { out.set(part[k], offset); offset += part[k].length; }
+      return out;
+    });
+  }
+  const [p10, p50, p90] = forecast(traj, ends, [0.1, 0.5, 0.9]);
   const med = p50[kNow - 1];
   const slope = (p50[kNow - 1] - p50[Math.max(0, kNow - 11)]) / (Math.min(10, kNow - 1) || 1) * 60;
   const hoursAt = i => { let k = i; while (k > 0 && p50[k - 1] >= 0.002) k--; return (i - k) / 60; };
@@ -436,9 +479,14 @@ function analyze(st, now) {
   const type = st.prefs.lastType, D = DRINKS[type];
   const active = activeDrink(se, now);
 
-  function curves(inp, qs) {
-    const tr = pts.map((pt, j) => { const a = new Float32Array(HORIZON); run(pt, inp, 0, HORIZON, atNow[j].S, atNow[j].C, (i, C) => { a[i] = C; }, fw, kNow); return a; });
-    return columnQuantiles(tr, HORIZON, qs);
+  function curves(inp, qs, extend = true) {
+    const states = [];
+    const tr = pts.map((pt, j) => {
+      const a = new Float32Array(inp.length);
+      states.push(run(pt, inp, 0, inp.length, atNow[j].S, atNow[j].C, (i, C) => { a[i] = C; }, fw, kNow));
+      return a;
+    });
+    return extend ? forecast(tr, states, qs) : columnQuantiles(tr, inp.length, qs);
   }
   // Whether the 75th-percentile peak from minute fromMin on stays at or under lim, i.e. at most 40 of 160 particles
   // cross it. A particle that stops rising after the last pour, with its rates settled, has peaked.
@@ -479,7 +527,7 @@ function analyze(st, now) {
   const withDrink = (inp, c, Dx, dur = Dx.dur) => { const o = inp.slice(); addGrams(o, now, now + c * MIN, now + (c + Math.max(1, dur)) * MIN, Dx.g); return o; };
   // The rest of the open glass by minute, and closeOpen: the input with it finished by minute c.
   const open = active && (() => {
-    const sp = drinkSpan(active), own = new Float64Array(HORIZON); addGrams(own, now, sp.s, sp.e, sp.g);
+    const sp = drinkSpan(active), own = new Float64Array(horizon); addGrams(own, now, sp.s, sp.e, sp.g);
     return { sp, own, left: own.reduce((a, g) => a + g, 0) };
   })();
   function closeOpen(inp, c) {
@@ -488,7 +536,7 @@ function analyze(st, now) {
     return o;
   }
   function reaches(inp) {
-    const [m] = curves(inp, [0.5]);
+    const [m] = curves(inp.subarray(0, PLAN_MIN), [0.5], false);
     for (let i = 0; i < PLAN_MIN; i++) if (m[i] >= b.target) return true;
     return false;
   }
@@ -498,24 +546,27 @@ function analyze(st, now) {
   function planner(Dx) {
     const quick = spacing(p, Dx), slow = Math.max(quick, Dx.dur);
     const paces = Dx.slowest ? [Dx.dur, (Dx.dur + Dx.slowest) / 2, Dx.slowest] : [Dx.dur];
-    function earliestPour(inp, from, until, hurried, closes) {
-      const pre = from <= until && !closes ? prefix(inp, Math.min(until, HORIZON - 1)) : null;
+    function earliestPour(inp, from, until, hurried, closes, previous) {
+      const pre = from <= until && !closes && !previous ? prefix(inp, Math.min(until, horizon - 1)) : null;
       for (let c = from; c <= until; c += 2) {
-        const base = closes && c < sipLeft ? closeOpen(inp, c) : inp;
-        const ok = hurried ? [Math.min(Dx.dur, quick)] : paces.filter(d => d === Dx.dur || c + d <= HORIZON - 60); // a stretched pour must end inside the simulated horizon
+        const cuts = previous && c < previous.c + Dx.dur;
+        const base = cuts ? withDrink(previous.base, previous.c, Dx, c - previous.c)
+          : closes && c < sipLeft ? closeOpen(inp, c) : inp;
+        const ok = hurried ? [Dx.dur] : paces.filter(d => d === Dx.dur || c + d <= horizon - 60);
         if (ok.length > 1 && !fitsUnder(withDrink(base, c, Dx, ok[ok.length - 1]), c, b.ceil, pre)) continue;
         for (const dur of ok) {
           const o = withDrink(base, c, Dx, dur);
-          if (fitsUnder(o, c, b.ceil, pre)) return { c, inp: o, dur };
+          if (fitsUnder(o, cuts ? previous.c : c, b.ceil, pre)) return { c, inp: o, dur, base };
         }
       }
       return null;
     }
-    function plan(inp, from, firstUntil, hurried, closes = false) {
+    function plan(inp, from, firstUntil, hurried, closes = false, previous = null) {
       const times = []; let cur = inp, c = from, dur0 = null;
       while (c <= PLAN_MIN) {
-        const r = earliestPour(cur, c, times.length ? PLAN_MIN : Math.max(PLAN_MIN, firstUntil), hurried, hurried && closes && !times.length);
+        const r = earliestPour(cur, c, times.length ? PLAN_MIN : Math.max(PLAN_MIN, firstUntil), hurried, hurried && closes && !times.length, previous);
         if (!r) break;
+        if (hurried && quick < Dx.dur) previous = r;
         if (!times.length) dur0 = r.dur;
         times.push(now + r.c * MIN); cur = r.inp; c = r.c + (hurried ? quick : Math.max(slow, r.dur));
       }
@@ -530,34 +581,42 @@ function analyze(st, now) {
     return { quick, slow, plan, pace };
   }
 
-  const P = planner(D);
+  const planPortion = nextPortion(st, type, now);
+  const sized = (drink, size) => ({ ...drink, g: drink.g * size });
+  const round = sized(D, planPortion);
+  const P = planner(round);
   let start = 0;
   if (!empty) { const lastD = drinks[drinks.length - 1]; start = Math.max(0, Math.ceil((lastD.start + spacing(p, { g: grams(lastD) }) * MIN - now) / MIN)); }
   const sipLeft = open ? Math.ceil((open.sp.e - now) / MIN) : 0;
-  const next = (se || st.prefs).next, pin = next && next.at > now - 10 * MIN && next.at <= now + PLAN_MIN * MIN ? next : null;
-  const sized = (Dx, portion) => ({ ...Dx, g: Dx.g * portion });
   let plan;
   const noPlan = !!st.prefs.noPlan;
-  const follow = (Q, inp, c) => noPlan ? { times: [], inp } : Q.pace(h => Q.plan(inp, c + (h ? Q.quick : Q.slow), 0, h));
+  function follow(Dx, base, c) {
+    const inp = withDrink(base, c, Dx);
+    if (noPlan) return { times: [], inp };
+    const Q = planner(Dx);
+    return Q.pace(h => Q.plan(inp, c + (h ? Q.quick : Q.slow), 0, h, false, h ? { base, c } : null));
+  }
   if (pin) {
-    const c = Math.max(0, Math.round((pin.at - now) / MIN)), rest = follow(P, withDrink(fut, c, sized(D, pin.portion)), c);
+    const c = Math.max(0, Math.round((pin.at - now) / MIN)), rest = follow(round, fut, c);
     plan = { times: [pin.at, ...rest.times], inp: rest.inp, dur0: null };
   } else if (noPlan) plan = { times: [], inp: fut };
   else plan = P.pace(h => P.plan(fut, h ? start : Math.max(start, sipLeft), 4 * 60, h, true));
   const tNext = plan.times.length ? plan.times[0] : null;
   const [pl10, pl50, pl90] = curves(plan.inp, [0.1, 0.5, 0.9]);
 
-  function whatIf(tPour, t, portion = 1) {
-    const Dx = DRINKS[t] || D;
+  function whatIf(tPour, t = type, size = nextPortion(st, t, now)) {
+    const Dx = sized(DRINKS[t] || D, size);
     const c = Math.max(0, Math.round((tPour - now) / MIN));
-    const one = withDrink(fut, c, sized(Dx, portion));
+    const base = new Float64Array(forecastMinutes(tPour));
+    base.set(fut.subarray(0, base.length));
+    const one = withDrink(base, c, Dx);
     const [m1, h1] = curves(one, [0.5, 0.75]);
     let peak = 0, kPk = c, hi = 0, dip = Infinity;
-    for (let i = 0; i < HORIZON; i++) {
+    for (let i = 0; i < m1.length; i++) {
       if (i >= c) { if (m1[i] > peak) { peak = m1[i]; kPk = i; } hi = Math.max(hi, h1[i]); }
       else dip = Math.min(dip, m1[i]);
     }
-    const re = follow(planner(Dx), one, c);
+    const re = follow(Dx, base, c);
     const [lo, curve, hi2] = curves(re.inp, [0.1, 0.5, 0.9]);
     return { curve, lo, hi: hi2, plan: re.times, peak, tPeak: now + kPk * MIN, peakHi: hi, dipBefore: dip };
   }
@@ -572,7 +631,7 @@ function analyze(st, now) {
   }
 
   let kPeak = kNow - 1;
-  for (let i = kNow; i < n; i++) if (p50[i] > p50[kPeak]) kPeak = i;
+  for (let i = kNow; i < p50.length; i++) if (p50[i] > p50[kPeak]) kPeak = i;
   let kLast = kNow - 1;
   while (kLast > 0 && p50[kLast] < 0.002) kLast--;
 
@@ -596,7 +655,7 @@ function analyze(st, now) {
   else state = due ? 'go' : 'wait';
 
   return {
-    empty, pin, band: b, state, t0, kNow, p10, p50, p90, pl10, pl50, pl90, plan: plan.times, whatIf, med, slope,
+    empty, pin, planPortion, band: b, state, t0, kNow, p10, p50, p90, pl10, pl50, pl90, plan: plan.times, whatIf, med, slope,
     hoursAt, fed: fw[kNow] >= 0.5, feel: feelLevel(med, slope, hours, b), nightEnd: Math.min(now, Math.max(lastEnd, t0 + (kLast + 1) * MIN)),
     tNext, sip, active, zoneMin, overMin, peak, pourDur: plan.dur0 > D.dur ? plan.dur0 : null,
   };
@@ -646,7 +705,7 @@ function removeNight(st, id) {
 }
 
 function nightOpen(st, now) {
-  return !!st.session || (st.prefs.nightAt != null && now - st.prefs.nightAt < 8 * HOUR);
+  return !!st.session || !!placed(st, now) || (st.prefs.nightAt != null && now - st.prefs.nightAt < 8 * HOUR);
 }
 
 function resetTonight(st, nightAt) { delete st.prefs.noPlan; delete st.prefs.meals; delete st.prefs.uneaten; delete st.prefs.next; st.prefs.nightAt = nightAt; }
@@ -729,10 +788,10 @@ async function showNotif(reg, st, now, an) {
   if (txt) {
     const actions = [];
     if (an.active) actions.push({ action: 'done', title: `Done with ${DRINKS[an.active.type].label.toLowerCase()}` });
-    actions.push({ action: 'drink', title: `+${an.pin ? quarter(an.pin.portion) : 1} ${DRINKS[st.prefs.lastType].label}` });
+    actions.push({ action: 'drink', title: `+${quarter(an.planPortion)} ${DRINKS[st.prefs.lastType].label}` });
     await reg.showNotification(txt.title, {
       body: txt.body, tag: 'ganbei', renotify: false, silent: true,
-      icon: 'icon-192.png', badge: 'badge-96.png', actions, timestamp: now, data: { at },
+      icon: 'icon-192.png', badge: 'badge-96.png', actions, timestamp: now, data: { at, type: st.prefs.lastType, portion: an.planPortion },
     });
   }
   if (await closeOlder(reg, at)) setTimeout(() => closeOlder(reg, at).catch(e => console.warn('notify', e)), CLOSE_AFTER);
@@ -744,7 +803,7 @@ async function closeOlder(reg, at) {
 }
 
 root.Ganbei = {
-  MIN, SOON, DRINKS, ORDER, BARS, bars, PLAN_MIN, load, save, onSaved, analyze, tonight, portion, grams, setPortion, mealList, meals, addMeal, moveMeal, removeMeal, setAte, FED_MIN, pour, addDrink, insertDrink, moveDrink, removeDrink, placeNext, unplace, finishActive,
+  MIN, SOON, DRINKS, ORDER, BARS, bars, PLAN_MIN, load, save, onSaved, analyze, tonight, portion, grams, setPortion, mealList, meals, addMeal, moveMeal, removeMeal, setAte, FED_MIN, pour, nextPortion, placed, addDrink, insertDrink, moveDrink, removeDrink, placeNext, unplace, finishActive,
   recordFeel, archive, removeNight, nightOpen, beginNight, endNight, due, rollover, checkIn, notify, notifText, band, clampZone, hm, bac, quarter, feelLevel, personal, drinksDeep,
 };
 })(typeof self !== 'undefined' ? self : this);
